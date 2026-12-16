@@ -2,7 +2,38 @@
 <resources>
     <string name="app_name">Freeken</string>
     <string name="home_title">Camera</string>
+
     <string name="status_disconnected">Not connected</string>
-    <string name="status_hint">Turn on Wi-Fi on your Eken camera, join its network, then connect. The camera is expected at %1$s.</string>
+    <string name="status_connecting">Looking for the camera…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_failed">Couldn\'t connect</string>
+    <string name="status_hint">Turn on Wi-Fi on your Eken camera and join its network, then tap Connect. The camera is expected at %1$s.</string>
+    <string name="status_connected_hint">Using the camera\'s Wi-Fi for Freeken only. Other apps keep using mobile data.</string>
+    <string name="error_no_wifi">No Wi-Fi network found. Join the camera\'s Wi-Fi first.</string>
+    <string name="error_not_camera_network">The Wi-Fi you\'re on doesn\'t look like an Eken camera (expected gateway %1$s).</string>
     <string name="action_connect">Connect</string>
+    <string name="action_disconnect">Disconnect</string>
+
+    <string name="tab_live">Live view</string>
+    <string name="tab_media">Media</string>
+    <string name="live_connecting">Starting stream…</string>
+    <string name="live_error">The stream stopped. Some cameras need the official app opened and closed once first.</string>
+
+    <string name="media_refresh">Refresh</string>
+    <string name="media_empty">No photos or videos found on the camera.</string>
+    <string name="media_save">Save</string>
+    <string name="media_delete">Delete</string>
+    <string name="media_delete_title">Delete from camera?</string>
+    <string name="media_delete_body">%1$s will be permanently deleted from the camera.</string>
+    <string name="media_deleted">Deleted %1$s</string>
+    <string name="media_saved">Saved to %1$s</string>
+    <string name="error_ftp">Camera error: %1$s</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="settings">Settings</string>
+    <string name="settings_ftp_title">Camera FTP login</string>
+    <string name="settings_ftp_hint">Leave the username empty to try an anonymous login.</string>
+    <string name="settings_ftp_user">Username</string>
+    <string name="settings_ftp_password">Password</string>
+    <string name="save">Save</string>
 </resources>
