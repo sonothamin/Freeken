@@ -8,10 +8,8 @@ kotlin {
 }
 
 dependencies {
-    // FTP is Apache Commons Net's job, not ours.
-    implementation(libs.commons.net)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit)
-    testImplementation(libs.mockftpserver)
 }

@@ -6,12 +6,11 @@ activityCompose = "1.11.0"
 coreKtx = "1.17.0"
 coroutines = "1.10.2"
 lifecycle = "2.9.4"
-commonsNet = "3.11.1"
 libvlc = "3.6.0"
-mockftpserver = "3.2.0"
 junit = "4.13.2"
 
 [libraries]
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.9.0" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 # Alpha BOM on purpose: Material 3 Expressive (MaterialExpressiveTheme, MotionScheme) is internal in
@@ -26,9 +25,7 @@ compose-material-icons-core = { module = "androidx.compose.material:material-ico
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
-commons-net = { module = "commons-net:commons-net", version.ref = "commonsNet" }
 libvlc = { module = "org.videolan.android:libvlc-all", version.ref = "libvlc" }
-mockftpserver = { module = "org.mockftpserver:MockFtpServer", version.ref = "mockftpserver" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
