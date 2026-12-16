@@ -1,5 +1,12 @@
 package io.github.sonothamin.freeken.ui.home
 
+import kotlinx.coroutines.delay
+import java.util.Locale
+import java.util.Date
+import java.text.SimpleDateFormat
+import io.github.sonothamin.freeken.camera.TransferCancelled
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,10 +43,17 @@ data class CameraState(
     val battery: Int? = null,
     val media: List<RemoteMedia> = emptyList(),
     val settings: Map<String, String> = emptyMap(),
+    val timelapse: Boolean = false,
+    val recordingSeconds: Int = 0,
+    val freeKb: Long? = null,
+    val progress: Float? = null,
+    val thumbnails: Map<String, Bitmap> = emptyMap(),
 )
 
 /** A setting and the values the camera says it accepts. */
 data class Choice(val name: String, val options: List<String>)
+
+private const val KEEP_ALIVE_SECONDS = 5
 
 class CameraViewModel(application: Application) : AndroidViewModel(application) {
     private val store = SettingsStore(application)
@@ -58,6 +72,27 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     init {
         viewModelScope.launch {
             wifi.state.collect { if (it == ConnectionState.Connected) openSession() else closeSession() }
+        }
+    }
+
+    @Volatile
+    private var cancelDownload = false
+
+    init {
+        // Keep-alive, battery and the recording timer.
+        viewModelScope.launch {
+            var tick = 0
+            while (true) {
+                delay(1_000)
+                val state = _camera.value
+                if (state.recording) _camera.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
+                if (++tick % KEEP_ALIVE_SECONDS == 0 && state.ready && !state.busy) {
+                    act(quiet = true) {
+                        val level = session().battery()
+                        _camera.update { it.copy(battery = level) }
+                    }
+                }
+            }
         }
     }
 
@@ -80,6 +115,13 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             client = opened
             _camera.update { it.copy(ready = true, model = opened.model()) }
             _camera.update { it.copy(battery = opened.battery()) }
+            // Optional on some firmware, so a refusal here must not block the session.
+            val recording = try {
+                opened.isRecording()
+            } catch (_: CameraRefused) {
+                false
+            }
+            _camera.update { it.copy(recording = recording) }
         }
     }
 
@@ -91,13 +133,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Runs one camera operation at a time. A broken link ends the session; a refusal does not. */
-    private fun act(block: () -> Unit) {
+    private fun act(quiet: Boolean = false, block: () -> Unit) {
         viewModelScope.launch {
             lock.withLock {
-                _camera.update { it.copy(busy = true) }
+                if (!quiet) _camera.update { it.copy(busy = true) }
                 try {
                     withContext(Dispatchers.IO) { block() }
                 } catch (e: CameraRefused) {
+                    if (!quiet) report(e.message)
+                } catch (e: TransferCancelled) {
                     report(e.message)
                 } catch (e: IOException) {
                     report(e.message)
@@ -129,14 +173,27 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _camera.update { it.copy(mode = mode) }
     }
 
-    fun shutter() = act {
+    fun setTimelapse(on: Boolean) = act {
+        if (on) pausingPreview { session().setMode(CameraMode.PHOTO) }
+        _camera.update { it.copy(timelapse = on, mode = if (on) CameraMode.PHOTO else it.mode) }
+    }
+
+    fun shutter(intervalSeconds: Int) = act {
         val state = _camera.value
         when {
+            state.timelapse && state.recording -> session().stopTimelapse()
+            state.timelapse -> {
+                val settings = session().settings()
+                val size = settings["photo_resolution"] ?: settings["photo_size"].orEmpty()
+                session().startTimelapse(size, intervalSeconds)
+            }
             state.mode == CameraMode.PHOTO -> pausingPreview { session().takePhoto() }
             state.recording -> session().stopRecording()
             else -> session().startRecording()
         }
-        if (state.mode == CameraMode.VIDEO) _camera.update { it.copy(recording = !state.recording) }
+        if (state.timelapse || state.mode == CameraMode.VIDEO) {
+            _camera.update { it.copy(recording = !state.recording, recordingSeconds = 0) }
+        }
     }
 
     private fun pausingPreview(block: () -> Unit) {
@@ -160,9 +217,43 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         _camera.update { it.copy(media = media) }
     }
 
+    /** Fetched one row at a time as rows appear. A missing thumbnail is not an error. */
+    fun loadThumbnail(item: RemoteMedia) {
+        if (item.path in _camera.value.thumbnails) return
+        act(quiet = true) {
+            val bytes = session().thumbnail(item)
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@act
+            _camera.update { it.copy(thumbnails = it.thumbnails + (item.path to bitmap)) }
+        }
+    }
+
     fun download(item: RemoteMedia) = act {
-        saveToGallery(getApplication(), item.name, item.isVideo) { session().download(item, it) }
-        report(getApplication<Application>().getString(R.string.media_saved, item.name))
+        cancelDownload = false
+        try {
+            saveToGallery(getApplication(), item.name, item.isVideo) { out ->
+                session().download(item, out) { done ->
+                    _camera.update { it.copy(progress = done) }
+                    !cancelDownload
+                }
+            }
+            report(getApplication<Application>().getString(R.string.media_saved, item.name))
+        } finally {
+            _camera.update { it.copy(progress = null) }
+        }
+    }
+
+    fun cancel() {
+        cancelDownload = true
+    }
+
+    fun syncClock() = act {
+        session().set("camera_clock", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
+        report(getApplication<Application>().getString(R.string.clock_synced))
+    }
+
+    fun formatCard() = act {
+        pausingPreview { session().formatCard() }
+        _camera.update { it.copy(media = emptyList(), thumbnails = emptyMap(), freeKb = session().freeKilobytes()) }
     }
 
     fun delete(item: RemoteMedia) = act {
@@ -172,7 +263,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun loadSettings() = act {
         val settings = session().settings()
-        _camera.update { it.copy(settings = settings) }
+        val free = session().freeKilobytes()
+        _camera.update { it.copy(settings = settings, freeKb = free) }
     }
 
     fun choose(name: String) = act { choice.value = Choice(name, session().options(name)) }

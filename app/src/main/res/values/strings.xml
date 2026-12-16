@@ -78,4 +78,13 @@
     <string name="dev_control_port">Control port (JSON)</string>
     <string name="dev_data_port">Data port (downloads)</string>
     <string name="dev_timeout">Camera timeout (ms)</string>
+    <string name="mode_timelapse">Timelapse</string>
+    <string name="shutter_timelapse">Start timelapse</string>
+    <string name="seconds">%1$d s</string>
+    <string name="card_free">%1$.1f GB free on SD card</string>
+    <string name="clock_sync">Sync clock</string>
+    <string name="clock_synced">Camera clock set from phone</string>
+    <string name="format_title">Format SD card?</string>
+    <string name="format_body">Every photo and video on the camera\'s card will be permanently erased.</string>
+    <string name="format_confirm">Format card</string>
 </resources>

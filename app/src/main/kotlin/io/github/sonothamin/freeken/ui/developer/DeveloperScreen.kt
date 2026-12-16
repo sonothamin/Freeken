@@ -122,7 +122,7 @@ fun DeveloperScreen(
                     onClick = {
                         scope.launch {
                             report = withContext(Dispatchers.IO) {
-                                listOf("Control" to config.controlPort, "RTSP" to config.rtspPort, "Data" to config.dataPort)
+                                listOf("Control" to config.controlPort, "RTSP" to config.rtspPort, "Data" to config.dataPort, "HTTP" to 80, "Telnet" to 23)
                                     .joinToString("\n") { (name, port) ->
                                         "$name $port: ${if (isPortOpen(config.host, port)) open else closed}"
                                     }

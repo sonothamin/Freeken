@@ -1,5 +1,14 @@
 package io.github.sonothamin.freeken.ui.home
 
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,9 +46,15 @@ import io.github.sonothamin.freeken.ui.live.LiveView
 
 @Composable
 fun LiveScreen(state: CameraState, config: CameraConfig, vm: CameraViewModel) {
+    var interval by rememberSaveable { mutableIntStateOf(5) }
+    val view = LocalView.current
     DisposableEffect(Unit) {
+        view.keepScreenOn = true
         vm.startPreview()
-        onDispose { vm.stopPreview() }
+        onDispose {
+            view.keepScreenOn = false
+            vm.stopPreview()
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val frame = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
@@ -51,21 +66,46 @@ fun LiveScreen(state: CameraState, config: CameraConfig, vm: CameraViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CameraMode.entries.forEach { mode ->
                 FilterChip(
-                    selected = state.mode == mode,
+                    selected = !state.timelapse && state.mode == mode,
                     enabled = !state.busy && !state.recording,
-                    onClick = { vm.setMode(mode) },
+                    onClick = {
+                        if (state.timelapse) vm.setTimelapse(false)
+                        vm.setMode(mode)
+                    },
                     label = {
                         Text(stringResource(if (mode == CameraMode.PHOTO) R.string.mode_photo else R.string.mode_video))
                     },
                 )
             }
+            FilterChip(
+                selected = state.timelapse,
+                enabled = !state.busy && !state.recording,
+                onClick = { vm.setTimelapse(true) },
+                label = { Text(stringResource(R.string.mode_timelapse)) },
+            )
+        }
+        if (state.timelapse) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(2, 5, 10, 30, 60).forEach { seconds ->
+                    FilterChip(
+                        selected = interval == seconds,
+                        enabled = !state.recording,
+                        onClick = { interval = seconds },
+                        label = { Text(stringResource(R.string.seconds, seconds)) },
+                    )
+                }
+            }
+        }
+        if (state.recording) {
+            Text("● %02d:%02d".format(state.recordingSeconds / 60, state.recordingSeconds % 60))
         }
         val action = when {
-            state.mode == CameraMode.PHOTO -> R.string.shutter_photo
             state.recording -> R.string.shutter_stop
+            state.timelapse -> R.string.shutter_timelapse
+            state.mode == CameraMode.PHOTO -> R.string.shutter_photo
             else -> R.string.shutter_record
         }
-        Button(onClick = vm::shutter, enabled = !state.busy, modifier = Modifier.fillMaxWidth().height(72.dp)) {
+        Button(onClick = { vm.shutter(interval) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth().height(72.dp)) {
             Text(stringResource(action))
         }
     }
@@ -78,10 +118,20 @@ fun MediaScreen(state: CameraState, vm: CameraViewModel) {
 
     Column {
         TextButton(onClick = vm::loadMedia, enabled = !state.busy) { Text(stringResource(R.string.media_refresh)) }
+        state.progress?.let { done ->
+            LinearProgressIndicator(progress = { done }, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = vm::cancel) { Text(stringResource(R.string.cancel)) }
+        }
         if (state.media.isEmpty() && !state.busy) Text(stringResource(R.string.media_empty))
         LazyColumn {
             items(state.media, key = { it.path }) { item ->
+                LaunchedEffect(item.path) { vm.loadThumbnail(item) }
                 ListItem(
+                    leadingContent = {
+                        state.thumbnails[item.path]?.let {
+                            Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.size(64.dp))
+                        }
+                    },
                     headlineContent = { Text(item.name) },
                     supportingContent = { Text(stringResource(R.string.media_tap_save)) },
                     trailingContent = {
@@ -117,8 +167,39 @@ fun MediaScreen(state: CameraState, vm: CameraViewModel) {
 fun OptionsScreen(state: CameraState, choice: Choice?, vm: CameraViewModel) {
     LaunchedEffect(Unit) { vm.loadSettings() }
 
+    var confirmFormat by remember { mutableStateOf(false) }
+    if (confirmFormat) {
+        AlertDialog(
+            onDismissRequest = { confirmFormat = false },
+            title = { Text(stringResource(R.string.format_title)) },
+            text = { Text(stringResource(R.string.format_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmFormat = false
+                    vm.formatCard()
+                }) { Text(stringResource(R.string.format_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmFormat = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
     LazyColumn {
-        items(state.settings.entries.toList(), key = { it.key }) { (name, value) ->
+        item {
+            state.freeKb?.let { Text(stringResource(R.string.card_free, it / 1024f / 1024f)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = vm::syncClock, enabled = !state.busy) {
+                    Text(stringResource(R.string.clock_sync))
+                }
+                OutlinedButton(onClick = { confirmFormat = true }, enabled = !state.busy && !state.recording) {
+                    Text(stringResource(R.string.format_confirm))
+                }
+            }
+        }
+        // default_setting resets the camera when written, so it is not offered as an ordinary setting.
+        val editable = state.settings.entries.filter { it.key != "default_setting" }
+        items(editable, key = { it.key }) { (name, value) ->
             ListItem(
                 headlineContent = { Text(name.replace('_', ' ')) },
                 supportingContent = { Text(value) },

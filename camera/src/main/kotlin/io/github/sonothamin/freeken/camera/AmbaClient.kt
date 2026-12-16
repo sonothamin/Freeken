@@ -1,9 +1,11 @@
 package io.github.sonothamin.freeken.camera
 
+import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.io.OutputStream
 import java.io.Reader
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
 import kotlinx.serialization.json.Json
@@ -17,6 +19,8 @@ import kotlinx.serialization.json.intOrNull
 /** The camera answered, but refused the request. The session is still usable. */
 public class CameraRefused(public val msgId: Int, public val rval: Int) :
     IOException("Camera refused request $msgId (code $rval)")
+
+public class TransferCancelled : IOException("Download cancelled")
 
 public enum class CameraMode(internal val msgId: Int) { PHOTO(268435969), VIDEO(268435970) }
 
@@ -127,15 +131,31 @@ public class AmbaClient private constructor(
 
     public fun delete(media: RemoteMedia) { request(1281, "param" to media.path) }
 
-    /** The data socket must be open before the download is requested. */
+    /** Writes [media] to [out]. Returning false from [onProgress] cancels the transfer. */
+    public fun download(media: RemoteMedia, out: OutputStream, onProgress: (Float) -> Boolean = { true }) {
+        transfer(media, out, onProgress, 1285, "offset" to 0, "fetch_size" to 0)
+    }
+
+    public fun thumbnail(media: RemoteMedia): ByteArray = ByteArrayOutputStream().also {
+        transfer(media, it, { true }, 1025, "type" to if (media.isVideo) "idr" else "thumb")
+    }.toByteArray()
+
+    /** The data socket must be open before the file is requested. */
     @Synchronized
-    public fun download(media: RemoteMedia, out: OutputStream) {
+    private fun transfer(
+        media: RemoteMedia,
+        out: OutputStream,
+        onProgress: (Float) -> Boolean,
+        msgId: Int,
+        vararg extras: Pair<String, Any>,
+    ) {
         Socket().use { data ->
             data.connect(InetSocketAddress(config.host, config.dataPort), config.timeoutMs)
             data.soTimeout = config.timeoutMs
             request(261, "type" to "TCP", "param" to socket.localAddress.hostAddress.orEmpty())
-            val reply = request(1285, "param" to media.path, "offset" to 0, "fetch_size" to 0)
-            var left = reply["size"].text?.toLongOrNull() ?: throw IOException("Camera sent no file size")
+            val reply = request(msgId, "param" to media.path, *extras)
+            val size = reply["size"].text?.toLongOrNull() ?: throw IOException("Camera sent no file size")
+            var left = size
             val input = data.getInputStream()
             val buffer = ByteArray(64 * 1024)
             while (left > 0) {
@@ -143,9 +163,27 @@ public class AmbaClient private constructor(
                 if (n < 0) throw IOException("Download ended early")
                 out.write(buffer, 0, n)
                 left -= n
+                if (!onProgress(1f - left.toFloat() / size)) {
+                    request(1287, "param" to media.path)
+                    throw TransferCancelled()
+                }
             }
         }
     }
+
+    public fun freeKilobytes(): Long? = request(5, "type" to "free")["param"].text?.toLongOrNull()
+
+    /** True when the camera reports that it is already recording. */
+    public fun isRecording(): Boolean = request(1, "type" to "app_status")["param"].text in setOf("record", "vf_record")
+
+    /** Erases the whole SD card. */
+    public fun formatCard() { request(4, "param" to "D:") }
+
+    public fun startTimelapse(resolution: String, seconds: Int) {
+        request(268435977, "resolution" to resolution, "time" to seconds.toString())
+    }
+
+    public fun stopTimelapse() { request(268435978) }
 
     override fun close() {
         try {
@@ -158,7 +196,21 @@ public class AmbaClient private constructor(
     public companion object {
         private const val MAX_UNRELATED = 20
 
+        private const val ATTEMPTS = 10
+        private const val RETRY_DELAY_MS = 500L
+
         public fun connect(config: CameraConfig): AmbaClient {
+            repeat(ATTEMPTS - 1) {
+                try {
+                    return open(config)
+                } catch (_: ConnectException) {
+                    Thread.sleep(RETRY_DELAY_MS)
+                }
+            }
+            return open(config)
+        }
+
+        private fun open(config: CameraConfig): AmbaClient {
             val socket = Socket()
             try {
                 socket.connect(InetSocketAddress(config.host, config.controlPort), config.timeoutMs)

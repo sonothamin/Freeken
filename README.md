@@ -3,7 +3,7 @@
 A free and open source companion app for Eken action cameras (H8R and friends), built because the
 official "Ez iCam" app is often marked incompatible with modern phones.
 
-> **Status:** early. Built for Ambarella cameras (H6s) from docs/PROTOCOL.md; not yet verified on hardware. Join the camera, preview, shoot, change settings, and save or delete media.
+> **Status:** early. Built for Ambarella cameras (H6s) from docs/PROTOCOL.md; not yet verified on hardware. Capture, timelapse, settings, media with thumbnails, and card tools.
 
 ## Features
 - In-app Wi-Fi list (needs precise location) that can join hidden camera networks

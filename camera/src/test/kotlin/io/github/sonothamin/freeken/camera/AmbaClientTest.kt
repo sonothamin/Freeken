@@ -1,5 +1,6 @@
 package io.github.sonothamin.freeken.camera
 
+import java.io.ByteArrayOutputStream
 import java.net.ServerSocket
 import kotlin.concurrent.thread
 import kotlin.test.Test
@@ -12,6 +13,34 @@ class AmbaClientTest {
 
         assertEquals("""{"a":"}\"{","b":{"c":1}}""", reader.readJsonObject())
         assertEquals("""{"d":2}""", reader.readJsonObject())
+    }
+
+    @Test
+    fun `downloads exactly the announced bytes from the data port`() {
+        ServerSocket(0).use { control ->
+            ServerSocket(0).use { data ->
+                thread {
+                    control.accept().use { s ->
+                        val input = s.getInputStream().reader()
+                        fun answer(json: String) {
+                            input.readJsonObject()
+                            s.getOutputStream().write(json.toByteArray())
+                        }
+                        answer("""{"rval":0,"msg_id":257,"param":1}""")
+                        data.accept().use { d ->
+                            answer("""{"rval":0,"msg_id":261}""")
+                            answer("""{"rval":0,"msg_id":1285,"size":3}""")
+                            d.getOutputStream().write("abcXYZ".toByteArray())
+                        }
+                    }
+                }
+                val config = CameraConfig(host = "127.0.0.1", controlPort = control.localPort, dataPort = data.localPort)
+                val out = ByteArrayOutputStream()
+                AmbaClient.connect(config).use { it.download(RemoteMedia("/tmp/SD0/a.jpg", "a.jpg"), out) }
+
+                assertEquals("abc", out.toString())
+            }
+        }
     }
 
     @Test
