@@ -14,7 +14,10 @@ junit = "4.13.2"
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+# Alpha BOM on purpose: Material 3 Expressive (MaterialExpressiveTheme, MotionScheme) is internal in
+# material3 1.4.x and only public in 1.5.x. Stable 1.5.0 needs compileSdk 37 + AGP 9, so we stay on the
+# alpha line of the same BOM date until the toolchain migration.
+compose-bom = { module = "androidx.compose:compose-bom-alpha", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
