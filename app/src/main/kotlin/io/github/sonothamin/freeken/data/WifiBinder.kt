@@ -1,11 +1,8 @@
 package io.github.sonothamin.freeken.data
 
+import io.github.sonothamin.freeken.camera.CameraConfig
 import android.net.MacAddress
-import android.net.wifi.WifiConfiguration
-import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
-import android.os.Build
-import androidx.annotation.RequiresApi
 import io.github.sonothamin.freeken.camera.CameraNetwork
 import android.content.Context
 import android.net.ConnectivityManager
@@ -14,7 +11,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import io.github.sonothamin.freeken.R
-import io.github.sonothamin.freeken.camera.CameraEndpoints
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,10 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * traffic away from the camera. This binds the whole process to the camera's Wi-Fi instead
  * (standard ConnectivityManager API), after checking the gateway is the camera's address.
  */
-class WifiBinder(context: Context) {
+class WifiBinder(context: Context, private val config: () -> CameraConfig) {
     private val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
-
-    private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
 
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
@@ -44,46 +38,17 @@ class WifiBinder(context: Context) {
 
     /** Joins [target] (hidden SSIDs included), then binds the process to it. */
     fun connect(target: CameraNetwork) {
-        release()
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> start(specifierRequest(target), APPROVAL_TIMEOUT_MS)
-            joinLegacy(target) -> connect()
-            else -> _state.value = ConnectionState.Failed(R.string.error_join)
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun specifierRequest(target: CameraNetwork): NetworkRequest {
         val specifier = WifiNetworkSpecifier.Builder()
             .setSsid(target.ssid)
             .setIsHiddenSsid(target.hidden)
         target.bssid?.let { specifier.setBssid(MacAddress.fromString(it)) }
         if (target.password.isNotEmpty()) specifier.setWpa2Passphrase(target.password)
-        return NetworkRequest.Builder()
+        val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .setNetworkSpecifier(specifier.build())
             .build()
-    }
-
-    /** Android 8 and 9 have no specifier API, so add and enable a classic network entry. */
-    @Suppress("DEPRECATION")
-    private fun joinLegacy(target: CameraNetwork): Boolean {
-        val config = WifiConfiguration().apply {
-            SSID = "\"${target.ssid}\""
-            hiddenSSID = target.hidden
-            if (target.password.isEmpty()) {
-                allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
-            } else {
-                preSharedKey = "\"${target.password}\""
-            }
-        }
-        return try {
-            val id = wifi.addNetwork(config)
-            id != -1 && wifi.enableNetwork(id, true)
-        } catch (_: SecurityException) {
-            false
-        }
+        start(request, APPROVAL_TIMEOUT_MS)
     }
 
     private fun start(request: NetworkRequest, timeoutMs: Int) {
@@ -92,16 +57,18 @@ class WifiBinder(context: Context) {
 
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-                val isCamera = linkProperties.routes.any { it.gateway?.hostAddress == CameraEndpoints.HOST } ||
+                val current = config()
+                val isCamera = !current.verifyCameraNetwork ||
+                    linkProperties.routes.any { it.gateway?.hostAddress == current.host } ||
                     linkProperties.linkAddresses.any {
-                        it.address.hostAddress?.startsWith(CameraEndpoints.SUBNET_PREFIX) == true
+                        it.address.hostAddress?.startsWith(current.subnetPrefix) == true
                     }
                 if (isCamera) {
                     cm.bindProcessToNetwork(network)
                     _state.value = ConnectionState.Connected
                 } else {
                     release()
-                    _state.value = ConnectionState.Failed(R.string.error_not_camera_network, CameraEndpoints.HOST)
+                    _state.value = ConnectionState.Failed(R.string.error_not_camera_network, current.host)
                 }
             }
 

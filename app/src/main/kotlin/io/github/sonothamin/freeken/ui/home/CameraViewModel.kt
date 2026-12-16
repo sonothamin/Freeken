@@ -1,5 +1,6 @@
 package io.github.sonothamin.freeken.ui.home
 
+import io.github.sonothamin.freeken.camera.CameraConfig
 import io.github.sonothamin.freeken.camera.CameraNetwork
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -24,8 +25,10 @@ import java.io.File
 import java.io.IOException
 
 class CameraViewModel(application: Application) : AndroidViewModel(application) {
-    private val wifi = WifiBinder(application)
     private val settings = SettingsStore(application)
+    private val _config = MutableStateFlow(settings.config)
+    val config: StateFlow<CameraConfig> = _config.asStateFlow()
+    private val wifi = WifiBinder(application) { _config.value }
 
     val connection: StateFlow<ConnectionState> = wifi.state
 
@@ -53,13 +56,25 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun saveCredentials(user: String, password: String) = settings.saveCredentials(user, password)
 
+    /** Drops the connection so every client is rebuilt with the new values. */
+    fun saveConfig(config: CameraConfig) {
+        disconnect()
+        settings.config = config
+        _config.value = config
+    }
+
+    private fun openFtp(): CameraFtpClient {
+        val c = _config.value
+        return CameraFtpClient.connect(c.host, c.ftpPort, settings.credentials(), c.ftpTimeoutMs)
+    }
+
     fun refreshMedia() {
         if (_media.value is MediaState.Loading) return
         _media.value = MediaState.Loading
         viewModelScope.launch {
             _media.value = try {
                 val items = withContext(Dispatchers.IO) {
-                    CameraFtpClient.connect(credentials = settings.credentials()).use { it.listMedia() }
+                    openFtp().use { it.listMedia() }
                 }
                 MediaState.Loaded(items)
             } catch (e: IOException) {
@@ -87,7 +102,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val message = try {
                 withContext(Dispatchers.IO) {
-                    CameraFtpClient.connect(credentials = settings.credentials()).use { it.delete(item.path) }
+                    openFtp().use { it.delete(item.path) }
                 }
                 _media.update { state ->
                     if (state is MediaState.Loaded) state.copy(items = state.items - item) else state
@@ -117,7 +132,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         val safeName = File(item.name).name.takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "media"
         val target = File(dir, safeName)
         try {
-            CameraFtpClient.connect(credentials = settings.credentials()).use { client ->
+            openFtp().use { client ->
                 target.outputStream().use { client.download(item.path, it) }
             }
         } catch (e: IOException) {

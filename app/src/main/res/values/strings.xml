@@ -54,4 +54,22 @@
     <string name="wifi_ssid">Network name (SSID)</string>
     <string name="wifi_password">Password (empty if open)</string>
     <string name="wifi_join">Join</string>
+    <string name="dev_title">Developer options</string>
+    <string name="dev_warning">Wrong values can stop the app reaching the camera. Saving disconnects.</string>
+    <string name="dev_host">Gateway / camera IP</string>
+    <string name="dev_ftp_port">FTP port</string>
+    <string name="dev_rtsp_port">RTSP port</string>
+    <string name="dev_ptp_port">PTP/IP port (port test only for now)</string>
+    <string name="dev_rtsp_path">RTSP path</string>
+    <string name="dev_ftp_timeout">FTP timeout (ms)</string>
+    <string name="dev_caching">Stream buffer (ms)</string>
+    <string name="dev_tcp">RTSP over TCP</string>
+    <string name="dev_hw">Hardware decoding</string>
+    <string name="dev_verify">Check that the network is a camera</string>
+    <string name="dev_verbose">Verbose VLC logs (logcat)</string>
+    <string name="dev_test">Test ports</string>
+    <string name="dev_open">open</string>
+    <string name="dev_closed">closed</string>
+    <string name="dev_reset">Reset to defaults</string>
+    <string name="dev_close">Close</string>
 </resources>

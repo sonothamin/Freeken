@@ -26,7 +26,7 @@ How the camera talks is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), base
 | Module | Purpose |
 |---|---|
 | `:camera` | Pure Kotlin/JVM camera access (endpoints, FTP media client). Unit-tested against a fake FTP server |
-| `:app` | Jetpack Compose UI, Material 3 Expressive, minSdk 26 |
+| `:app` | Jetpack Compose UI, Material 3 Expressive, minSdk 29 |
 
 ## Build
 Requires JDK 17 and the Android SDK (API 36).

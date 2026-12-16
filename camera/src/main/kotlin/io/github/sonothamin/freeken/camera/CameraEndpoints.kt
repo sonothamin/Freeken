@@ -10,9 +10,6 @@ public object CameraEndpoints {
     /** The camera is its own DHCP server and always answers on this address. */
     public const val HOST: String = "192.168.1.1"
 
-    /** Prefix of addresses the camera's DHCP server hands out. */
-    public const val SUBNET_PREFIX: String = "192.168.1."
-
     /** PTP/IP (ISO 15740): control, configuration, notifications. */
     public const val PTP_IP_PORT: Int = 15740
 

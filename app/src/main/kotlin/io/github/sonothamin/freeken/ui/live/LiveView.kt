@@ -1,5 +1,6 @@
 package io.github.sonothamin.freeken.ui.live
 
+import io.github.sonothamin.freeken.camera.CameraConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -29,13 +30,17 @@ private enum class PlayerStatus { Starting, Playing, Error }
 
 /**
  * Plays [url] (RTSP) with libVLC. The camera allows one stream at a time, so the player is created
- * when this composable enters the composition and fully released when it leaves. [url] is read once.
+ * when this composable enters the composition and fully released when it leaves. [config] is read once.
  */
 @Composable
-fun LiveView(url: String, modifier: Modifier = Modifier) {
+fun LiveView(config: CameraConfig, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var status by remember { mutableStateOf(PlayerStatus.Starting) }
-    val libVlc = remember { LibVLC(context.applicationContext, arrayListOf("--no-audio")) }
+    val libVlc = remember { LibVLC(
+            context.applicationContext,
+            ArrayList(listOfNotNull("--no-audio", "-vvv".takeIf { config.verboseVlc })),
+        )
+     }
     val player = remember { MediaPlayer(libVlc) }
 
     Box(modifier = modifier.background(Color.Black), contentAlignment = Alignment.Center) {
@@ -64,10 +69,10 @@ fun LiveView(url: String, modifier: Modifier = Modifier) {
                 MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> status = PlayerStatus.Error
             }
         }
-        val media = Media(libVlc, url.toUri()).apply {
-            setHWDecoderEnabled(true, false)
-            addOption(":network-caching=150")
-            addOption(":rtsp-tcp")
+        val media = Media(libVlc, config.streamUrl.toUri()).apply {
+            setHWDecoderEnabled(config.hardwareDecoding, false)
+            addOption(":network-caching=${config.networkCachingMs}")
+            if (config.rtspOverTcp) addOption(":rtsp-tcp")
         }
         player.media = media
         media.release()

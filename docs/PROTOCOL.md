@@ -16,6 +16,9 @@ independent project and is not affiliated with Eken or Hacken.
 Some cameras hide their SSID, so the system Wi-Fi picker may not offer them (user-reported; not in the Hacken post).
 Freeken lists scan results itself and joins with the hidden-SSID flag.
 
+## Overrides
+Address, ports and stream path can be changed under Settings → Developer options.
+
 ## Services
 | Purpose | Protocol | Port | Notes |
 |---|---|---|---|

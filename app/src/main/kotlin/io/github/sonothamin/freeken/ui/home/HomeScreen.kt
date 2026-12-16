@@ -1,5 +1,6 @@
 package io.github.sonothamin.freeken.ui.home
 
+import io.github.sonothamin.freeken.ui.developer.DeveloperScreen
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import io.github.sonothamin.freeken.ui.wifi.WifiPicker
@@ -54,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sonothamin.freeken.R
-import io.github.sonothamin.freeken.camera.CameraEndpoints
 import io.github.sonothamin.freeken.camera.RemoteMedia
 import io.github.sonothamin.freeken.data.ConnectionState
 import io.github.sonothamin.freeken.ui.live.LiveView
@@ -68,6 +68,8 @@ fun HomeScreen(
     val connection by viewModel.connection.collectAsStateWithLifecycle()
     val media by viewModel.media.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val config by viewModel.config.collectAsStateWithLifecycle()
+    var showDeveloper by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -102,7 +104,7 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ConnectionCard(connection, onConnect = viewModel::connect, onDisconnect = viewModel::disconnect)
+            ConnectionCard(connection, config.host, onConnect = viewModel::connect, onDisconnect = viewModel::disconnect)
 
             if (connection is ConnectionState.Disconnected || connection is ConnectionState.Failed) {
                 WifiPicker(onConnect = viewModel::connect, modifier = Modifier.weight(1f))
@@ -123,7 +125,7 @@ fun HomeScreen(
                 }
                 if (tab == TAB_LIVE) {
                     LiveView(
-                        url = CameraEndpoints.mjpegStreamUrl(),
+                        config = config,
                         modifier = Modifier.fillMaxWidth().aspectRatio(STREAM_ASPECT),
                     )
                 } else {
@@ -148,13 +150,31 @@ fun HomeScreen(
                 viewModel.saveCredentials(user, password)
                 showSettings = false
             },
+            onDeveloper = {
+                showSettings = false
+                showDeveloper = true
+            },
+        )
+    }
+
+    if (showDeveloper) {
+        DeveloperScreen(
+            initial = config,
+            initialUser = viewModel.ftpUser,
+            initialPassword = viewModel.ftpPassword,
+            onDismiss = { showDeveloper = false },
+            onSave = { newConfig, user, password ->
+                viewModel.saveCredentials(user, password)
+                viewModel.saveConfig(newConfig)
+                showDeveloper = false
+            },
         )
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ConnectionCard(state: ConnectionState, onConnect: () -> Unit, onDisconnect: () -> Unit) {
+private fun ConnectionCard(state: ConnectionState, host: String, onConnect: () -> Unit, onDisconnect: () -> Unit) {
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val headline = when (state) {
@@ -167,7 +187,7 @@ private fun ConnectionCard(state: ConnectionState, onConnect: () -> Unit, onDisc
                 ConnectionState.Connected -> stringResource(R.string.status_connected_hint)
                 is ConnectionState.Failed ->
                     if (state.arg != null) stringResource(state.message, state.arg) else stringResource(state.message)
-                else -> stringResource(R.string.status_hint, CameraEndpoints.HOST)
+                else -> stringResource(R.string.status_hint, host)
             }
             Text(headline, style = MaterialTheme.typography.headlineSmall)
             Text(body, style = MaterialTheme.typography.bodyMedium)
@@ -262,6 +282,7 @@ private fun SettingsDialog(
     initialPassword: String,
     onDismiss: () -> Unit,
     onSave: (String, String) -> Unit,
+    onDeveloper: () -> Unit,
 ) {
     var user by remember { mutableStateOf(initialUser) }
     var password by remember { mutableStateOf(initialPassword) }
@@ -284,6 +305,7 @@ private fun SettingsDialog(
                     label = { Text(stringResource(R.string.settings_ftp_password)) },
                     singleLine = true,
                 )
+                TextButton(onClick = onDeveloper) { Text(stringResource(R.string.dev_title)) }
             }
         },
         confirmButton = { TextButton(onClick = { onSave(user, password) }) { Text(stringResource(R.string.save)) } },
