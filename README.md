@@ -3,29 +3,29 @@
 A free and open source companion app for Eken action cameras (H8R and friends), built because the
 official "Ez iCam" app is often marked incompatible with modern phones.
 
-> **Status:** MVP. Connect to the camera's Wi-Fi, watch the live view, and browse, save and delete
-> media. Camera settings and shutter control over PTP/IP are not implemented yet.
+> **Status:** early. Built for Ambarella cameras (H6s) from docs/PROTOCOL.md; not yet verified on hardware. Capture, timelapse, settings, media with thumbnails, and card tools.
 
 ## Features
 - In-app Wi-Fi list (needs precise location) that can join hidden camera networks
 - One-tap connect that pins the app to the camera's Wi-Fi (other apps keep using mobile data)
-- Live view over RTSP
-- Media browser over FTP: list, save to the phone, delete
+- Live view over RTSP, photo and video capture, camera settings
+- Media list: save to the gallery, delete
+
+Only Ambarella cameras are supported. The earlier FTP browser for other models was removed.
 
 ## Built on existing libraries
 | Job | Library |
 |---|---|
 | RTSP / MJPEG playback | [libVLC for Android](https://code.videolan.org/videolan/vlc-android) (LGPL-2.1) |
-| FTP | [Apache Commons Net](https://commons.apache.org/proper/commons-net/) |
+| JSON | kotlinx.serialization |
 | UI | Jetpack Compose, Material 3 Expressive |
 
-How the camera talks is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), based on the
-[Hacken](https://hackeken.blogspot.com/2017/01/reverse-engineering-eken-android-app.html) writeup.
+How the camera talks is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), from static analysis of the Ez iCam app.
 
 ## Project layout
 | Module | Purpose |
 |---|---|
-| `:camera` | Pure Kotlin/JVM camera access (endpoints, FTP media client). Unit-tested against a fake FTP server |
+| `:camera` | Pure Kotlin/JVM camera access (Ambarella JSON client). Unit-tested against a fake camera |
 | `:app` | Jetpack Compose UI, Material 3 Expressive, minSdk 29 |
 
 ## Build

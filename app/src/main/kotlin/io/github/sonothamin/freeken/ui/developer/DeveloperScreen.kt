@@ -1,5 +1,8 @@
 package io.github.sonothamin.freeken.ui.developer
 
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import io.github.sonothamin.freeken.camera.ProtocolLog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,32 +52,29 @@ import kotlinx.coroutines.withContext
 @Composable
 fun DeveloperScreen(
     initial: CameraConfig,
-    initialUser: String,
-    initialPassword: String,
     onDismiss: () -> Unit,
-    onSave: (CameraConfig, String, String) -> Unit,
+    onSave: (CameraConfig) -> Unit,
 ) {
     var host by remember { mutableStateOf(initial.host) }
-    var ftpPort by remember { mutableStateOf(initial.ftpPort.toString()) }
+    var controlPort by remember { mutableStateOf(initial.controlPort.toString()) }
     var rtspPort by remember { mutableStateOf(initial.rtspPort.toString()) }
-    var ptpPort by remember { mutableStateOf(initial.ptpPort.toString()) }
+    var dataPort by remember { mutableStateOf(initial.dataPort.toString()) }
     var path by remember { mutableStateOf(initial.rtspPath) }
-    var timeout by remember { mutableStateOf(initial.ftpTimeoutMs.toString()) }
+    var timeout by remember { mutableStateOf(initial.timeoutMs.toString()) }
     var caching by remember { mutableStateOf(initial.networkCachingMs.toString()) }
-    var user by remember { mutableStateOf(initialUser) }
-    var password by remember { mutableStateOf(initialPassword) }
     var toggles by remember { mutableStateOf(initial) }
     var report by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
 
     // Unparseable numbers become -1, which fails validation and disables Save.
     val config = toggles.copy(
         host = host.trim(),
-        ftpPort = ftpPort.toIntOrNull() ?: -1,
+        controlPort = controlPort.toIntOrNull() ?: -1,
         rtspPort = rtspPort.toIntOrNull() ?: -1,
-        ptpPort = ptpPort.toIntOrNull() ?: -1,
+        dataPort = dataPort.toIntOrNull() ?: -1,
         rtspPath = path.trim(),
-        ftpTimeoutMs = timeout.toIntOrNull() ?: -1,
+        timeoutMs = timeout.toIntOrNull() ?: -1,
         networkCachingMs = caching.toIntOrNull() ?: -1,
     )
     val open = stringResource(R.string.dev_open)
@@ -91,7 +91,7 @@ fun DeveloperScreen(
                         }
                     },
                     actions = {
-                        TextButton(enabled = config.isValid, onClick = { onSave(config, user, password) }) {
+                        TextButton(enabled = config.isValid, onClick = { onSave(config) }) {
                             Text(stringResource(R.string.save))
                         }
                     },
@@ -109,13 +109,11 @@ fun DeveloperScreen(
             ) {
                 Text(stringResource(R.string.dev_warning), style = MaterialTheme.typography.bodyMedium)
                 Field(R.string.dev_host, host, KeyboardType.Uri) { host = it }
-                Field(R.string.dev_ftp_port, ftpPort, KeyboardType.Number) { ftpPort = it }
-                Field(R.string.settings_ftp_user, user) { user = it }
-                Field(R.string.settings_ftp_password, password) { password = it }
+                Field(R.string.dev_control_port, controlPort, KeyboardType.Number) { controlPort = it }
                 Field(R.string.dev_rtsp_port, rtspPort, KeyboardType.Number) { rtspPort = it }
                 Field(R.string.dev_rtsp_path, path, KeyboardType.Uri) { path = it }
-                Field(R.string.dev_ptp_port, ptpPort, KeyboardType.Number) { ptpPort = it }
-                Field(R.string.dev_ftp_timeout, timeout, KeyboardType.Number) { timeout = it }
+                Field(R.string.dev_data_port, dataPort, KeyboardType.Number) { dataPort = it }
+                Field(R.string.dev_timeout, timeout, KeyboardType.Number) { timeout = it }
                 Field(R.string.dev_caching, caching, KeyboardType.Number) { caching = it }
                 Toggle(R.string.dev_tcp, toggles.rtspOverTcp) { toggles = toggles.copy(rtspOverTcp = it) }
                 Toggle(R.string.dev_hw, toggles.hardwareDecoding) { toggles = toggles.copy(hardwareDecoding = it) }
@@ -128,7 +126,7 @@ fun DeveloperScreen(
                     onClick = {
                         scope.launch {
                             report = withContext(Dispatchers.IO) {
-                                listOf("FTP" to config.ftpPort, "RTSP" to config.rtspPort, "PTP/IP" to config.ptpPort)
+                                listOf("Control" to config.controlPort, "RTSP" to config.rtspPort, "Data" to config.dataPort, "HTTP" to 80, "Telnet" to 23)
                                     .joinToString("\n") { (name, port) ->
                                         "$name $port: ${if (isPortOpen(config.host, port)) open else closed}"
                                     }
@@ -137,14 +135,17 @@ fun DeveloperScreen(
                     },
                 ) { Text(stringResource(R.string.dev_test)) }
                 Text(report)
+                FilledTonalButton(onClick = { clipboard.setText(AnnotatedString(ProtocolLog.dump())) }) {
+                    Text(stringResource(R.string.dev_copy_log))
+                }
                 TextButton(onClick = {
                     val d = CameraConfig()
                     host = d.host
-                    ftpPort = d.ftpPort.toString()
+                    controlPort = d.controlPort.toString()
                     rtspPort = d.rtspPort.toString()
-                    ptpPort = d.ptpPort.toString()
+                    dataPort = d.dataPort.toString()
                     path = d.rtspPath
-                    timeout = d.ftpTimeoutMs.toString()
+                    timeout = d.timeoutMs.toString()
                     caching = d.networkCachingMs.toString()
                     toggles = d
                 }) { Text(stringResource(R.string.dev_reset)) }
