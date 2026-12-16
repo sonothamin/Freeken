@@ -1,1 +1,2 @@
-# Freeken ProGuard/R8 rules. Add keep rules here only when a release build proves they are needed.
+# libVLC is called from native code.
+-keep class org.videolan.libvlc.** { *; }
