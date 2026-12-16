@@ -10,7 +10,7 @@
     <string name="status_hint">Turn on Wi-Fi on your Eken camera, then pick its network below. The camera is expected at %1$s.</string>
     <string name="status_connected_hint">Using the camera\'s Wi-Fi for Freeken only. Other apps keep using mobile data.</string>
     <string name="error_no_wifi">No Wi-Fi network found. Join the camera\'s Wi-Fi first.</string>
-    <string name="error_not_camera_network">The Wi-Fi you\'re on doesn\'t look like an Eken camera (expected gateway %1$s).</string>
+    <string name="error_not_camera_network">The Wi-Fi you\'re on doesn\'t look like an Eken camera Expected camera at %1$s, but the phone got %2$s. If this is your camera, change the IP in Settings, Developer options.</string>
     <string name="action_connect">Use current Wi-Fi</string>
     <string name="action_disconnect">Disconnect</string>
 
@@ -72,4 +72,9 @@
     <string name="dev_closed">closed</string>
     <string name="dev_reset">Reset to defaults</string>
     <string name="dev_close">Close</string>
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s (%2$d), %3$s</string>
+    <string name="about_build">Commit %1$s · CI run %2$s</string>
+    <string name="about_device">Android %1$s (API %2$d)</string>
+    <string name="about_source">View source code</string>
 </resources>
