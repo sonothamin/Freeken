@@ -87,4 +87,5 @@
     <string name="format_title">Format SD card?</string>
     <string name="format_body">Every photo and video on the camera\'s card will be permanently erased.</string>
     <string name="format_confirm">Format card</string>
+    <string name="dev_copy_log">Copy protocol log</string>
 </resources>

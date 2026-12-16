@@ -67,10 +67,14 @@ public class AmbaClient private constructor(
         val fields = mapOf("msg_id" to msgId, "token" to token, *extras).mapValues { (_, v) ->
             if (v is Number) JsonPrimitive(v) else JsonPrimitive(v.toString())
         }
-        socket.getOutputStream().apply { write(JsonObject(fields).toString().toByteArray()) }.flush()
+        val message = JsonObject(fields).toString()
+        ProtocolLog.add("> $message")
+        socket.getOutputStream().apply { write(message.toByteArray()) }.flush()
         repeat(MAX_UNRELATED) {
             val reply = try {
-                Json.parseToJsonElement(reader.readJsonObject()) as JsonObject
+                val raw = reader.readJsonObject()
+                ProtocolLog.add("< $raw")
+                Json.parseToJsonElement(raw) as JsonObject
             } catch (e: IllegalArgumentException) {
                 throw IOException("Unreadable reply from camera", e)
             }
@@ -109,24 +113,61 @@ public class AmbaClient private constructor(
 
     public fun set(name: String, value: String) { request(2, "type" to name, "param" to value) }
 
+    /**
+     * Firmware differs in how it lists files. First change into a media folder and list it,
+     * then fall back to the vendor app's `photo` and `video` arguments.
+     */
     public fun listMedia(): List<RemoteMedia> {
-        val folder = request(11)["media_folder"].text ?: "/tmp/SD0/DCIM"
-        return list(folder, depth = 1).sortedByDescending { it.name }
-    }
-
-    private fun list(folder: String, depth: Int): List<RemoteMedia> {
-        val entries = (request(1282, "param" to folder)["listing"] as? JsonArray).orEmpty()
-        return entries.flatMap { entry ->
-            val raw = if (entry is JsonObject) entry.keys.firstOrNull() else entry.text
-            val name = raw?.removeSuffix("/")?.substringAfterLast('/').orEmpty()
-            val path = folder.trimEnd('/') + "/" + name
-            when {
-                name.isEmpty() || name.startsWith(".") -> emptyList()
-                '.' in name -> listOf(RemoteMedia(path, name))
-                depth > 0 -> list(path, depth - 1)
-                else -> emptyList()
+        val reported = attempt { request(11)["media_folder"].text }?.let(::unixPath)
+        val roots = listOfNotNull(reported, "/tmp/SD0/DCIM", "/tmp/fuse_d/DCIM", "/var/www/DCIM").distinct()
+        for (root in roots) {
+            val found = attempt { listFolder(root, depth = 1) }
+            if (found != null) return found.sortedByDescending { it.name }
+        }
+        var refusal: CameraRefused? = null
+        val found = listOf("photo", "video").flatMap { kind ->
+            try {
+                entries(request(1282, "param" to kind)).map { media(it, reported ?: roots.first()) }
+            } catch (e: CameraRefused) {
+                refusal = e
+                emptyList()
             }
         }
+        if (found.isEmpty()) refusal?.let { throw it }
+        return found.distinctBy { it.path }.sortedByDescending { it.name }
+    }
+
+    private fun listFolder(folder: String, depth: Int): List<RemoteMedia> {
+        // The reply names the real directory, which may differ from the one asked for.
+        val pwd = request(1283, "param" to folder)["pwd"].text?.let(::unixPath) ?: folder
+        val reply = attempt { request(1282, "param" to "-D -S") } ?: request(1282)
+        val (files, folders) = entries(reply).partition { '.' in it.trimEnd('/').substringAfterLast('/') }
+        val nested = if (depth > 0) {
+            folders.flatMap { listFolder(media(it, pwd).path, depth - 1) }
+        } else {
+            emptyList()
+        }
+        return files.map { media(it, pwd) } + nested
+    }
+
+    private fun entries(reply: JsonObject): List<String> =
+        (reply["listing"] as? JsonArray).orEmpty()
+            .mapNotNull { if (it is JsonObject) it.keys.firstOrNull() else it.text }
+            .filterNot { it.substringAfterLast('/').startsWith(".") || it.isEmpty() }
+
+    private fun media(entry: String, folder: String): RemoteMedia {
+        val clean = unixPath(entry).trimEnd('/')
+        val path = if (clean.startsWith("/")) clean else folder.trimEnd('/') + "/" + clean
+        return RemoteMedia(path, path.substringAfterLast('/'))
+    }
+
+    /** The camera may answer with Windows-style paths, which the vendor app maps to the SD mount. */
+    private fun unixPath(path: String): String = path.replace('\\', '/').replaceFirst(Regex("^[Cc]:"), "/tmp/SD0")
+
+    private fun <T> attempt(block: () -> T): T? = try {
+        block()
+    } catch (_: CameraRefused) {
+        null
     }
 
     public fun delete(media: RemoteMedia) { request(1281, "param" to media.path) }

@@ -44,6 +44,29 @@ class AmbaClientTest {
     }
 
     @Test
+    fun `lists files under the directory the camera reports`() {
+        ServerSocket(0).use { server ->
+            thread {
+                server.accept().use { s ->
+                    val input = s.getInputStream().reader()
+                    listOf(
+                        """{"rval":0,"msg_id":257,"param":1}""",
+                        """{"rval":0,"msg_id":11,"media_folder":"C:\\DCIM"}""",
+                        """{"rval":0,"msg_id":1283,"pwd":"/tmp/fuse_d/DCIM"}""",
+                        """{"rval":0,"msg_id":1282,"listing":[{"a.jpg":"1 bytes"}]}""",
+                    ).forEach {
+                        input.readJsonObject()
+                        s.getOutputStream().write(it.toByteArray())
+                    }
+                }
+            }
+            AmbaClient.connect(CameraConfig(host = "127.0.0.1", controlPort = server.localPort)).use {
+                assertEquals(listOf("/tmp/fuse_d/DCIM/a.jpg"), it.listMedia().map(RemoteMedia::path))
+            }
+        }
+    }
+
+    @Test
     fun `starts a session and skips notifications`() {
         ServerSocket(0).use { server ->
             thread {
