@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Freeken</string>
+    <string name="home_title">Camera</string>
+    <string name="status_disconnected">Not connected</string>
+    <string name="status_hint">Turn on Wi-Fi on your Eken camera, join its network, then connect. The camera is expected at %1$s.</string>
+    <string name="action_connect">Connect</string>
+</resources>
