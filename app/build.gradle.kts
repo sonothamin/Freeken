@@ -15,6 +15,12 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
+        // Shown under Settings, About. CI provides these; local builds say "local".
+        val commit = System.getenv("GITHUB_SHA")?.take(7) ?: "local"
+        val run = System.getenv("GITHUB_RUN_NUMBER") ?: "local"
+        buildConfigField("String", "GIT_SHA", "\"$commit\"")
+        buildConfigField("String", "CI_RUN", "\"$run\"")
+
         // libVLC ships every ABI; keep the APK to real phones.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -39,6 +45,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {

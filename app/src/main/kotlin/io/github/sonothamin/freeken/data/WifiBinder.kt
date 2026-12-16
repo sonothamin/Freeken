@@ -1,5 +1,6 @@
 package io.github.sonothamin.freeken.data
 
+import java.net.Inet4Address
 import io.github.sonothamin.freeken.camera.CameraConfig
 import android.net.MacAddress
 import android.net.wifi.WifiNetworkSpecifier
@@ -57,18 +58,21 @@ class WifiBinder(context: Context, private val config: () -> CameraConfig) {
 
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+                // The first callbacks can arrive before DHCP finishes: wait for an IPv4 address.
+                val address = linkProperties.linkAddresses
+                    .firstOrNull { it.address is Inet4Address }?.address?.hostAddress ?: return
                 val current = config()
                 val isCamera = !current.verifyCameraNetwork ||
                     linkProperties.routes.any { it.gateway?.hostAddress == current.host } ||
-                    linkProperties.linkAddresses.any {
-                        it.address.hostAddress?.startsWith(current.subnetPrefix) == true
-                    }
+                    address.startsWith(current.subnetPrefix)
                 if (isCamera) {
                     cm.bindProcessToNetwork(network)
                     _state.value = ConnectionState.Connected
                 } else {
                     release()
-                    _state.value = ConnectionState.Failed(R.string.error_not_camera_network, current.host)
+                    _state.value = ConnectionState.Failed(R.string.error_not_camera_network,
+                        listOf(current.host, address),
+                    )
                 }
             }
 

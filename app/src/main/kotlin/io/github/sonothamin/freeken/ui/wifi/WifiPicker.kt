@@ -1,5 +1,7 @@
 package io.github.sonothamin.freeken.ui.wifi
 
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.graphics.Color
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -134,6 +136,7 @@ private fun NetworkList(onConnect: (CameraNetwork) -> Unit) {
                         Text(if (hidden) stringResource(R.string.wifi_hidden) else network.ssid)
                     },
                     supportingContent = { Text("${stringResource(signal, network.level)} · ${network.bssid}") },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable {
                         val target = CameraNetwork(network.ssid, bssid = network.bssid, hidden = hidden)
                         if (hidden || network.secured) joining = target else onConnect(target)

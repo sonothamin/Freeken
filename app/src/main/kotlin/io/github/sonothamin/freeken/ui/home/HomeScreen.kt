@@ -1,5 +1,6 @@
 package io.github.sonothamin.freeken.ui.home
 
+import io.github.sonothamin.freeken.ui.settings.SettingsScreen
 import io.github.sonothamin.freeken.ui.developer.DeveloperScreen
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
@@ -29,7 +30,6 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -142,7 +142,7 @@ fun HomeScreen(
     }
 
     if (showSettings) {
-        SettingsDialog(
+        SettingsScreen(
             initialUser = viewModel.ftpUser,
             initialPassword = viewModel.ftpPassword,
             onDismiss = { showSettings = false },
@@ -186,7 +186,7 @@ private fun ConnectionCard(state: ConnectionState, host: String, onConnect: () -
             val body = when (state) {
                 ConnectionState.Connected -> stringResource(R.string.status_connected_hint)
                 is ConnectionState.Failed ->
-                    if (state.arg != null) stringResource(state.message, state.arg) else stringResource(state.message)
+                    stringResource(state.message, *state.args.toTypedArray())
                 else -> stringResource(R.string.status_hint, host)
             }
             Text(headline, style = MaterialTheme.typography.headlineSmall)
@@ -274,43 +274,6 @@ private fun MediaTab(
             },
         )
     }
-}
-
-@Composable
-private fun SettingsDialog(
-    initialUser: String,
-    initialPassword: String,
-    onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit,
-    onDeveloper: () -> Unit,
-) {
-    var user by remember { mutableStateOf(initialUser) }
-    var password by remember { mutableStateOf(initialPassword) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_ftp_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.settings_ftp_hint), style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(
-                    value = user,
-                    onValueChange = { user = it },
-                    label = { Text(stringResource(R.string.settings_ftp_user)) },
-                    singleLine = true,
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.settings_ftp_password)) },
-                    singleLine = true,
-                )
-                TextButton(onClick = onDeveloper) { Text(stringResource(R.string.dev_title)) }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(user, password) }) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
 }
 
 private const val TAB_LIVE = 0
