@@ -29,7 +29,7 @@ import org.videolan.libvlc.util.VLCVideoLayout
 private enum class PlayerStatus { Starting, Playing, Error }
 
 /**
- * Plays [url] (RTSP) with libVLC. The camera allows one stream at a time, so the player is created
+ * Plays the RTSP stream with libVLC. The camera allows one stream at a time, so the player is created
  * when this composable enters the composition and fully released when it leaves. [config] is read once.
  */
 @Composable
