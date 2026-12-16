@@ -7,6 +7,7 @@ official "Ez iCam" app is often marked incompatible with modern phones.
 > media. Camera settings and shutter control over PTP/IP are not implemented yet.
 
 ## Features
+- In-app Wi-Fi list (needs precise location) that can join hidden camera networks
 - One-tap connect that pins the app to the camera's Wi-Fi (other apps keep using mobile data)
 - Live view over RTSP
 - Media browser over FTP: list, save to the phone, delete

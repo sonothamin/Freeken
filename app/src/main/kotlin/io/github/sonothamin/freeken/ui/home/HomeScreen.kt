@@ -1,5 +1,8 @@
 package io.github.sonothamin.freeken.ui.home
 
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
+import io.github.sonothamin.freeken.ui.wifi.WifiPicker
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,6 +104,10 @@ fun HomeScreen(
         ) {
             ConnectionCard(connection, onConnect = viewModel::connect, onDisconnect = viewModel::disconnect)
 
+            if (connection is ConnectionState.Disconnected || connection is ConnectionState.Failed) {
+                WifiPicker(onConnect = viewModel::connect, modifier = Modifier.weight(1f))
+            }
+
             if (connection is ConnectionState.Connected) {
                 PrimaryTabRow(selectedTabIndex = tab) {
                     Tab(
@@ -145,6 +152,7 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ConnectionCard(state: ConnectionState, onConnect: () -> Unit, onDisconnect: () -> Unit) {
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
@@ -166,7 +174,7 @@ private fun ConnectionCard(state: ConnectionState, onConnect: () -> Unit, onDisc
             when (state) {
                 ConnectionState.Connected ->
                     OutlinedButton(onClick = onDisconnect) { Text(stringResource(R.string.action_disconnect)) }
-                ConnectionState.Connecting -> CircularProgressIndicator()
+                ConnectionState.Connecting -> LoadingIndicator()
                 else -> Button(onClick = onConnect) { Text(stringResource(R.string.action_connect)) }
             }
         }

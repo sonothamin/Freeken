@@ -7,11 +7,11 @@
     <string name="status_connecting">Looking for the camera…</string>
     <string name="status_connected">Connected</string>
     <string name="status_failed">Couldn\'t connect</string>
-    <string name="status_hint">Turn on Wi-Fi on your Eken camera and join its network, then tap Connect. The camera is expected at %1$s.</string>
+    <string name="status_hint">Turn on Wi-Fi on your Eken camera, then pick its network below. The camera is expected at %1$s.</string>
     <string name="status_connected_hint">Using the camera\'s Wi-Fi for Freeken only. Other apps keep using mobile data.</string>
     <string name="error_no_wifi">No Wi-Fi network found. Join the camera\'s Wi-Fi first.</string>
     <string name="error_not_camera_network">The Wi-Fi you\'re on doesn\'t look like an Eken camera (expected gateway %1$s).</string>
-    <string name="action_connect">Connect</string>
+    <string name="action_connect">Use current Wi-Fi</string>
     <string name="action_disconnect">Disconnect</string>
 
     <string name="tab_live">Live view</string>
@@ -36,4 +36,22 @@
     <string name="settings_ftp_user">Username</string>
     <string name="settings_ftp_password">Password</string>
     <string name="save">Save</string>
+
+    <string name="error_join">Couldn\'t join that network. Check that the camera\'s Wi-Fi is on, and the name and password.</string>
+    <string name="wifi_title">Nearby Wi-Fi</string>
+    <string name="wifi_scan">Scan</string>
+    <string name="wifi_add_hidden">Add hidden network</string>
+    <string name="wifi_permission">Android needs precise location permission to list nearby Wi-Fi. Freeken does not record or send your location.</string>
+    <string name="wifi_grant">Allow precise location</string>
+    <string name="wifi_app_settings">Open app settings</string>
+    <string name="wifi_location_off">Turn on Location to see nearby networks.</string>
+    <string name="wifi_location_settings">Open location settings</string>
+    <string name="wifi_empty">No networks found yet. Android limits how often apps can scan, so wait a moment and try again.</string>
+    <string name="wifi_hidden">Hidden network</string>
+    <string name="wifi_likely_camera">Likely camera · %1$d dBm</string>
+    <string name="wifi_signal">%1$d dBm</string>
+    <string name="wifi_join_title">Join camera network</string>
+    <string name="wifi_ssid">Network name (SSID)</string>
+    <string name="wifi_password">Password (empty if open)</string>
+    <string name="wifi_join">Join</string>
 </resources>

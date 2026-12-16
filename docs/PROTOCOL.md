@@ -12,6 +12,10 @@ independent project and is not affiliated with Eken or Hacken.
 | Camera IP / DHCP server | `192.168.1.1` |
 | Client lease seen | `192.168.1.10` |
 
+## Joining
+Some cameras hide their SSID, so the system Wi-Fi picker may not offer them (user-reported; not in the Hacken post).
+Freeken lists scan results itself and joins with the hidden-SSID flag.
+
 ## Services
 | Purpose | Protocol | Port | Notes |
 |---|---|---|---|

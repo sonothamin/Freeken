@@ -1,5 +1,6 @@
 package io.github.sonothamin.freeken.ui.home
 
+import io.github.sonothamin.freeken.camera.CameraNetwork
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -42,6 +43,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     val ftpPassword: String get() = settings.ftpPassword
 
     fun connect() = wifi.connect()
+
+    fun connect(target: CameraNetwork) = wifi.connect(target)
 
     fun disconnect() {
         wifi.disconnect()
