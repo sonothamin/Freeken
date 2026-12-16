@@ -221,7 +221,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     fun loadThumbnail(item: RemoteMedia) {
         if (item.path in _camera.value.thumbnails) return
         act(quiet = true) {
-            val bytes = session().thumbnail(item)
+            // Never end the session over a preview image; the keep-alive notices a dead link.
+            val bytes = try {
+                session().thumbnail(item)
+            } catch (_: IOException) {
+                return@act
+            }
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@act
             _camera.update { it.copy(thumbnails = it.thumbnails + (item.path to bitmap)) }
         }
