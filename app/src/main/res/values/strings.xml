@@ -57,7 +57,6 @@
     <string name="status_hint">Turn on the camera\'s Wi-Fi, then pick its network below.</string>
     <string name="status_session">Joined the Wi-Fi, but the camera did not answer at %1$s:%2$d. Close other camera apps and retry.</string>
     <string name="action_retry">Retry</string>
-    <string name="error_session">Camera session ended</string>
     <string name="tab_live">Capture</string>
     <string name="tab_media">Media</string>
     <string name="tab_options">Camera</string>
@@ -124,4 +123,5 @@
     <string name="wifi_changed">Wi-Fi saved. Restart the camera.</string>
     <string name="options_mode_only">Current mode only</string>
     <string name="options_readonly">The camera marks this setting read-only.</string>
+    <string name="power_off_refused">This camera won\'t power off from the app. Use its power button.</string>
 </resources>
