@@ -57,7 +57,6 @@
     <string name="status_hint">Turn on the camera\'s Wi-Fi, then pick its network below.</string>
     <string name="status_session">Joined the Wi-Fi, but the camera did not answer at %1$s:%2$d. Close other camera apps and retry.</string>
     <string name="action_retry">Retry</string>
-    <string name="error_session">Camera session ended</string>
     <string name="tab_live">Capture</string>
     <string name="tab_media">Media</string>
     <string name="tab_options">Camera</string>
