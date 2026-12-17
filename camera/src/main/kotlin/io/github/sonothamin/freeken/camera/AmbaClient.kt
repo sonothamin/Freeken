@@ -74,6 +74,10 @@ public class AmbaClient private constructor(
     private val reader = socket.getInputStream().reader(Charsets.UTF_8).buffered()
     private var token = 0
 
+    // Refusals that will not change within a session, so these are not asked again.
+    private var streamTypeRefused = false
+    private var modeSettingsRefused = false
+
     /** Unsolicited camera events (msg_id 7). Seen only while a reply is being read. */
     @Volatile
     public var onNotification: ((String) -> Unit)? = null
@@ -141,7 +145,9 @@ public class AmbaClient private constructor(
         // Some firmware only streams after this is set; others refuse the setting, which is fine.
         // Write it only when needed: some firmware refuses the write (rval -1).
         val current = attempt { request(1, "type" to "stream_out_type")["param"].text }
-        if (current != "rtsp") attempt { set("stream_out_type", "rtsp") }
+        if (current != "rtsp" && !streamTypeRefused) {
+            streamTypeRefused = attempt { set("stream_out_type", "rtsp") } == null
+        }
         request(259, "param" to "none_force")
     }
 
@@ -166,8 +172,15 @@ public class AmbaClient private constructor(
     }
 
     /** Names of the settings that apply to the current capture mode. */
-    public fun currentModeSettings(): Set<String> =
-        (request(2053)["param"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().flatMap { it.keys }.toSet()
+    public fun currentModeSettings(): Set<String> {
+        if (modeSettingsRefused) return emptySet()
+        return try {
+            (request(2053)["param"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().flatMap { it.keys }.toSet()
+        } catch (e: CameraRefused) {
+            modeSettingsRefused = true
+            throw e
+        }
+    }
 
     /** Seconds recorded so far. */
     public fun recordingSeconds(keepAlive: Boolean = false): Int? =
@@ -198,6 +211,11 @@ public class AmbaClient private constructor(
                 return found.sortedByDescending { it.name }
             }
             ProtocolLog.add(LogLevel.WARN, "Could not list $root, trying the next option")
+        }
+        // Seen on an H6s with a blank card: the media folder does not exist and listing is refused.
+        if (attempt { cardIsBlank() } == true) {
+            ProtocolLog.add(LogLevel.INFO, "The card holds no data, so there is no media to list")
+            return emptyList()
         }
         var refusal: CameraRefused? = null
         val found = listOf("photo", "video").flatMap { kind ->
@@ -307,6 +325,12 @@ public class AmbaClient private constructor(
         return CardSpace(free * unit, total?.times(unit))
     }
 
+    private fun cardIsBlank(): Boolean {
+        val space = cardSpace() ?: return false
+        val total = space.totalBytes ?: return false
+        return total - space.freeBytes < BLANK_CARD_BYTES
+    }
+
     /** True when the camera reports that it is already recording. */
     public fun isRecording(): Boolean = request(1, "type" to "app_status")["param"].text in setOf("record", "vf_record")
 
@@ -328,6 +352,7 @@ public class AmbaClient private constructor(
     }
 
     public companion object {
+        private const val BLANK_CARD_BYTES = 1L shl 20
         private val SETTING_REQUESTS = setOf(1, 2)
         private const val MAX_UNRELATED = 20
         private const val NOTIFICATION = 7

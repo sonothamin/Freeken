@@ -173,6 +173,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 } catch (e: CameraRefused) {
                     // Already in the log with the full reply.
                     if (!quiet) report(e.message)
+                } catch (_: SessionClosed) {
+                    // Work queued before the link dropped. The first failure was already reported.
                 } catch (e: TransferCancelled) {
                     report(e.message)
                 } catch (e: IOException) {
@@ -185,7 +187,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun session() = client ?: throw IOException(getApplication<Application>().getString(R.string.error_session))
+    private class SessionClosed : IOException()
+
+    private fun session() = client ?: throw SessionClosed()
 
     private fun report(text: String?) {
         messageChannel.trySend(text.orEmpty())
@@ -325,9 +329,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun powerOff() = act {
-        _camera.update { it.copy(preview = false) }
-        session().powerOff()
-        viewModelScope.launch { disconnect() }
+        try {
+            session().powerOff()
+            viewModelScope.launch { disconnect() }
+        } catch (_: CameraRefused) {
+            report(getApplication<Application>().getString(R.string.power_off_refused))
+        }
     }
 
     fun setWifi(name: String, password: String) = act {

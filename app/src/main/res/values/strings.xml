@@ -124,4 +124,5 @@
     <string name="wifi_changed">Wi-Fi saved. Restart the camera.</string>
     <string name="options_mode_only">Current mode only</string>
     <string name="options_readonly">The camera marks this setting read-only.</string>
+    <string name="power_off_refused">This camera won\'t power off from the app. Use its power button.</string>
 </resources>
