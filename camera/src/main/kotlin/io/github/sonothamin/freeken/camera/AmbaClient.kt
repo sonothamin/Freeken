@@ -87,7 +87,9 @@ public class AmbaClient private constructor(
             if (v is Number) JsonPrimitive(v) else JsonPrimitive(v.toString())
         }
         val message = JsonObject(fields).toString()
-        val label = describe(msgId)
+        // Name the setting, so a refusal in the log says which one. SET_WIFI is excluded on purpose.
+        val setting = extras.firstOrNull { it.first == "type" && msgId in SETTING_REQUESTS }?.second
+        val label = describe(msgId) + setting?.let { " $it" }.orEmpty()
         val shown = if (msgId == SET_WIFI) JsonObject(fields + ("param" to JsonPrimitive("***"))).toString() else message
         ProtocolLog.add(LogLevel.SENT, "$label $shown", routine)
         val started = System.nanoTime()
@@ -137,7 +139,9 @@ public class AmbaClient private constructor(
 
     public fun startPreview() {
         // Some firmware only streams after this is set; others refuse the setting, which is fine.
-        attempt { set("stream_out_type", "rtsp") }
+        // Write it only when needed: some firmware refuses the write (rval -1).
+        val current = attempt { request(1, "type" to "stream_out_type")["param"].text }
+        if (current != "rtsp") attempt { set("stream_out_type", "rtsp") }
         request(259, "param" to "none_force")
     }
 
@@ -324,6 +328,7 @@ public class AmbaClient private constructor(
     }
 
     public companion object {
+        private val SETTING_REQUESTS = setOf(1, 2)
         private const val MAX_UNRELATED = 20
         private const val NOTIFICATION = 7
         private const val SET_WIFI = 2055
