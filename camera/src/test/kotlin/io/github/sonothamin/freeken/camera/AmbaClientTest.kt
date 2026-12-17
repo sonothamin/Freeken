@@ -5,6 +5,8 @@ import java.net.ServerSocket
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class AmbaClientTest {
     @Test
@@ -82,5 +84,42 @@ class AmbaClientTest {
                 assertEquals(80, it.battery())
             }
         }
+    }
+
+    @Test
+    fun `logs every sent message and why a request was refused`() {
+        ServerSocket(0).use { server ->
+            thread {
+                server.accept().use { s ->
+                    val input = s.getInputStream().reader()
+                    listOf(
+                        """{"rval":0,"msg_id":257,"param":1}""",
+                        """{"rval":-5,"msg_id":769}""",
+                        """{"rval":0,"msg_id":258}""",
+                    ).forEach {
+                        input.readJsonObject()
+                        s.getOutputStream().write(it.toByteArray())
+                    }
+                }
+            }
+            ProtocolLog.clear()
+            AmbaClient.connect(CameraConfig(host = "127.0.0.1", controlPort = server.localPort)).use {
+                assertFailsWith<CameraRefused> { it.takePhoto() }
+            }
+
+            val entries = ProtocolLog.entries()
+            assertEquals(3, entries.count { it.level == LogLevel.SENT })
+            assertTrue(entries.any { it.level == LogLevel.ERROR && "[take photo 769] refused with rval -5" in it.message })
+        }
+    }
+
+    @Test
+    fun `keep-alive traffic cannot push other entries out of the log`() {
+        ProtocolLog.clear()
+        ProtocolLog.add(LogLevel.ERROR, "important")
+        repeat(5_000) { ProtocolLog.add(LogLevel.SENT, "battery", routine = true) }
+
+        assertEquals("important", ProtocolLog.entries().first().message)
+        assertEquals(101, ProtocolLog.entries().size)
     }
 }

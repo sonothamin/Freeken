@@ -16,6 +16,8 @@ import io.github.sonothamin.freeken.camera.CameraConfig
 import io.github.sonothamin.freeken.camera.CameraMode
 import io.github.sonothamin.freeken.camera.CameraNetwork
 import io.github.sonothamin.freeken.camera.CameraRefused
+import io.github.sonothamin.freeken.camera.LogLevel
+import io.github.sonothamin.freeken.camera.ProtocolLog
 import io.github.sonothamin.freeken.camera.RemoteMedia
 import io.github.sonothamin.freeken.data.ConnectionState
 import io.github.sonothamin.freeken.data.SettingsStore
@@ -42,6 +44,8 @@ data class CameraState(
     val model: String = "",
     val battery: Int? = null,
     val media: List<RemoteMedia> = emptyList(),
+    val mediaLoading: Boolean = false,
+    val mediaError: String? = null,
     val settings: Map<String, String> = emptyMap(),
     val timelapse: Boolean = false,
     val recordingSeconds: Int = 0,
@@ -88,7 +92,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 if (state.recording) _camera.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
                 if (++tick % KEEP_ALIVE_SECONDS == 0 && state.ready && !state.busy) {
                     act(quiet = true) {
-                        val level = session().battery()
+                        val level = session().battery(keepAlive = true)
                         _camera.update { it.copy(battery = level) }
                     }
                 }
@@ -140,10 +144,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 try {
                     withContext(Dispatchers.IO) { block() }
                 } catch (e: CameraRefused) {
+                    // Already in the log with the full reply.
                     if (!quiet) report(e.message)
                 } catch (e: TransferCancelled) {
                     report(e.message)
                 } catch (e: IOException) {
+                    ProtocolLog.add(LogLevel.ERROR, "Ending session: ${e.javaClass.simpleName}: ${e.message}")
                     report(e.message)
                     closeSession()
                 }
@@ -213,8 +219,16 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun loadMedia() = act {
-        val media = session().listMedia()
-        _camera.update { it.copy(media = media) }
+        _camera.update { it.copy(mediaLoading = true, mediaError = null) }
+        try {
+            val media = session().listMedia()
+            _camera.update { it.copy(media = media) }
+        } catch (e: IOException) {
+            _camera.update { it.copy(mediaError = e.message) }
+            throw e
+        } finally {
+            _camera.update { it.copy(mediaLoading = false) }
+        }
     }
 
     /** Fetched one row at a time as rows appear. A missing thumbnail is not an error. */
@@ -224,10 +238,15 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
             // Never end the session over a preview image; the keep-alive notices a dead link.
             val bytes = try {
                 session().thumbnail(item)
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                ProtocolLog.add(LogLevel.WARN, "No thumbnail for ${item.path}: ${e.message}")
                 return@act
             }
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@act
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (bitmap == null) {
+                ProtocolLog.add(LogLevel.WARN, "Thumbnail for ${item.path} is not an image (${bytes.size} bytes)")
+                return@act
+            }
             _camera.update { it.copy(thumbnails = it.thumbnails + (item.path to bitmap)) }
         }
     }

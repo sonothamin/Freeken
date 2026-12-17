@@ -1,7 +1,6 @@
 package io.github.sonothamin.freeken.ui.developer
 
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import io.github.sonothamin.freeken.camera.LogLevel
 import io.github.sonothamin.freeken.camera.ProtocolLog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,7 +64,6 @@ fun DeveloperScreen(
     var toggles by remember { mutableStateOf(initial) }
     var report by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val clipboard = LocalClipboardManager.current
 
     // Unparseable numbers become -1, which fails validation and disables Save.
     val config = toggles.copy(
@@ -130,14 +128,12 @@ fun DeveloperScreen(
                                     .joinToString("\n") { (name, port) ->
                                         "$name $port: ${if (isPortOpen(config.host, port)) open else closed}"
                                     }
+                                    .also { ProtocolLog.add(LogLevel.INFO, "Port test ${config.host}\n$it") }
                             }
                         }
                     },
                 ) { Text(stringResource(R.string.dev_test)) }
                 Text(report)
-                FilledTonalButton(onClick = { clipboard.setText(AnnotatedString(ProtocolLog.dump())) }) {
-                    Text(stringResource(R.string.dev_copy_log))
-                }
                 TextButton(onClick = {
                     val d = CameraConfig()
                     host = d.host
