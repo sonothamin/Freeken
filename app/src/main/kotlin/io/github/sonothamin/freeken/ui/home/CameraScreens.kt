@@ -48,6 +48,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.sonothamin.freeken.R
+import io.github.sonothamin.freeken.camera.AmbaClient
 import io.github.sonothamin.freeken.camera.CameraConfig
 import io.github.sonothamin.freeken.camera.CameraMode
 import io.github.sonothamin.freeken.camera.RemoteMedia
@@ -361,7 +363,7 @@ private fun MediaCard(state: CameraState, item: RemoteMedia, onSave: () -> Unit,
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OptionsScreen(state: CameraState, choice: Choice?, vm: CameraViewModel) {
     LaunchedEffect(Unit) { vm.loadSettings() }
@@ -385,8 +387,34 @@ fun OptionsScreen(state: CameraState, choice: Choice?, vm: CameraViewModel) {
         )
     }
 
+    var confirmOff by remember { mutableStateOf(false) }
+    var editWifi by remember { mutableStateOf(false) }
+    var modeOnly by rememberSaveable { mutableStateOf(false) }
+    if (confirmOff) {
+        AlertDialog(
+            onDismissRequest = { confirmOff = false },
+            title = { Text(stringResource(R.string.power_title)) },
+            text = { Text(stringResource(R.string.power_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmOff = false
+                    vm.powerOff()
+                }) { Text(stringResource(R.string.power_off)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmOff = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (editWifi) {
+        WifiDialog(onDismiss = { editWifi = false }) { name, password ->
+            editWifi = false
+            vm.setWifi(name, password)
+        }
+    }
+
     // default_setting resets the camera when written, so it is not offered as an ordinary setting.
-    val editable = state.settings.entries.filter { it.key != "default_setting" }
+    val editable = state.settings.entries.filter {
+        it.key != "default_setting" && (!modeOnly || it.key in state.modeSettings)
+    }
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         contentPadding = PaddingValues(bottom = 16.dp),
@@ -395,7 +423,16 @@ fun OptionsScreen(state: CameraState, choice: Choice?, vm: CameraViewModel) {
             Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.options_card), style = MaterialTheme.typography.titleLarge)
-                    state.freeKb?.let { Text(stringResource(R.string.card_free, it / 1024f / 1024f)) }
+                    state.space?.let { space ->
+                        Text(stringResource(R.string.card_free, space.freeBytes / BYTES_PER_GB))
+                        val total = space.totalBytes
+                        if (total != null && total > 0) {
+                            LinearWavyProgressIndicator(
+                                progress = { (1f - space.freeBytes.toFloat() / total).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -413,8 +450,36 @@ fun OptionsScreen(state: CameraState, choice: Choice?, vm: CameraViewModel) {
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
+            Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.camera_info), style = MaterialTheme.typography.titleLarge)
+                    state.info?.let {
+                        Text(listOf(it.brand, it.model).filter(String::isNotBlank).joinToString(" "))
+                        Text(stringResource(R.string.camera_firmware, it.firmware, it.chip, it.apiVersion))
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilledTonalButton(onClick = { editWifi = true }, enabled = !state.busy && !state.recording) {
+                            Text(stringResource(R.string.wifi_change))
+                        }
+                        OutlinedButton(onClick = { confirmOff = true }, enabled = !state.busy && !state.recording) {
+                            Text(stringResource(R.string.power_off))
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.options_title), style = MaterialTheme.typography.titleMedium)
+            if (state.modeSettings.isNotEmpty()) {
+                FilterChip(
+                    selected = modeOnly,
+                    onClick = { modeOnly = !modeOnly },
+                    label = { Text(stringResource(R.string.options_mode_only)) },
+                )
+            }
         }
         items(editable, key = { it.key }) { (name, value) ->
             ListItem(
@@ -435,6 +500,9 @@ fun OptionsScreen(state: CameraState, choice: Choice?, vm: CameraViewModel) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                if (current.readOnly) {
+                    item { Text(stringResource(R.string.options_readonly), Modifier.padding(16.dp)) }
+                }
                 if (current.options.isEmpty()) {
                     item { Text(stringResource(R.string.options_none), Modifier.padding(16.dp)) }
                 }
@@ -447,12 +515,47 @@ fun OptionsScreen(state: CameraState, choice: Choice?, vm: CameraViewModel) {
                             null
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { vm.apply(current.name, option) },
+                        modifier = Modifier.clickable(enabled = !current.readOnly) { vm.apply(current.name, option) },
                     )
                 }
             }
         }
     }
 }
+
+@Composable
+private fun WifiDialog(onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val length = AmbaClient.WIFI_PASSWORD_LENGTH
+    val valid = name.isNotBlank() && password.length == length && password.all { it.code in 33..126 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.wifi_change)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.wifi_change_warning))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(26) },
+                    label = { Text(stringResource(R.string.wifi_ssid)) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it.take(length) },
+                    label = { Text(stringResource(R.string.wifi_new_password)) },
+                    singleLine = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid, onClick = { onSave(name, password) }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private const val BYTES_PER_GB = 1024f * 1024f * 1024f
 
 private fun pretty(name: String): String = name.replace('_', ' ').replaceFirstChar { it.uppercase() }

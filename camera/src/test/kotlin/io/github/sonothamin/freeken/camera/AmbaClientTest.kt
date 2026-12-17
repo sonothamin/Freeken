@@ -122,4 +122,35 @@ class AmbaClientTest {
         assertEquals("important", ProtocolLog.entries().first().message)
         assertEquals(101, ProtocolLog.entries().size)
     }
+
+    @Test
+    fun `reports events, converts card space and hides the Wi-Fi password in the log`() {
+        ServerSocket(0).use { server ->
+            thread {
+                server.accept().use { s ->
+                    val input = s.getInputStream().reader()
+                    listOf(
+                        """{"rval":0,"msg_id":257,"param":1}""",
+                        """{"msg_id":7,"type":"start_normal_record"}{"rval":0,"msg_id":5,"param":1000}""",
+                        """{"rval":0,"msg_id":5,"param":4000}""",
+                        """{"rval":0,"msg_id":2055}""",
+                        """{"rval":0,"msg_id":258}""",
+                    ).forEach {
+                        input.readJsonObject()
+                        s.getOutputStream().write(it.toByteArray())
+                    }
+                }
+            }
+            ProtocolLog.clear()
+            val events = mutableListOf<String>()
+            AmbaClient.connect(CameraConfig(host = "127.0.0.1", controlPort = server.localPort)).use {
+                it.onNotification = { event -> events += event }
+                assertEquals(CardSpace(1_024_000, 4_096_000), it.cardSpace())
+                it.setWifi("cam", "s3cretpw")
+            }
+
+            assertEquals(listOf("start_normal_record"), events)
+            assertTrue(ProtocolLog.entries().none { "s3cretpw" in it.message })
+        }
+    }
 }

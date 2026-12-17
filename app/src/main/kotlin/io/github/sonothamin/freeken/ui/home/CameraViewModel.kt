@@ -16,6 +16,8 @@ import io.github.sonothamin.freeken.camera.CameraConfig
 import io.github.sonothamin.freeken.camera.CameraMode
 import io.github.sonothamin.freeken.camera.CameraNetwork
 import io.github.sonothamin.freeken.camera.CameraRefused
+import io.github.sonothamin.freeken.camera.CardSpace
+import io.github.sonothamin.freeken.camera.DeviceInfo
 import io.github.sonothamin.freeken.camera.LogLevel
 import io.github.sonothamin.freeken.camera.ProtocolLog
 import io.github.sonothamin.freeken.camera.RemoteMedia
@@ -41,7 +43,8 @@ data class CameraState(
     val preview: Boolean = false,
     val recording: Boolean = false,
     val mode: CameraMode = CameraMode.VIDEO,
-    val model: String = "",
+    val info: DeviceInfo? = null,
+    val modeSettings: Set<String> = emptySet(),
     val battery: Int? = null,
     val media: List<RemoteMedia> = emptyList(),
     val mediaLoading: Boolean = false,
@@ -49,13 +52,13 @@ data class CameraState(
     val settings: Map<String, String> = emptyMap(),
     val timelapse: Boolean = false,
     val recordingSeconds: Int = 0,
-    val freeKb: Long? = null,
+    val space: CardSpace? = null,
     val progress: Float? = null,
     val thumbnails: Map<String, Bitmap> = emptyMap(),
 )
 
 /** A setting and the values the camera says it accepts. */
-data class Choice(val name: String, val options: List<String>)
+data class Choice(val name: String, val options: List<String>, val readOnly: Boolean)
 
 private const val KEEP_ALIVE_SECONDS = 5
 
@@ -94,6 +97,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     act(quiet = true) {
                         val level = session().battery(keepAlive = true)
                         _camera.update { it.copy(battery = level) }
+                        if (_camera.value.recording && !_camera.value.timelapse) syncRecordingTime(keepAlive = true)
                     }
                 }
             }
@@ -117,7 +121,9 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         act {
             val opened = AmbaClient.connect(_config.value)
             client = opened
-            _camera.update { it.copy(ready = true, model = opened.model()) }
+            opened.onNotification = ::onCameraEvent
+            val info = opened.deviceInfo()
+            _camera.update { it.copy(ready = true, info = info) }
             _camera.update { it.copy(battery = opened.battery()) }
             // Optional on some firmware, so a refusal here must not block the session.
             val recording = try {
@@ -126,6 +132,27 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 false
             }
             _camera.update { it.copy(recording = recording) }
+            if (recording) syncRecordingTime()
+        }
+    }
+
+    /** Keeps the screen in step when recording is started or stopped on the camera itself. */
+    private fun onCameraEvent(event: String) {
+        when (event) {
+            "start_normal_record" -> _camera.update {
+                if (it.recording) it else it.copy(recording = true, recordingSeconds = 0)
+            }
+            "stop_normal_record" -> _camera.update { it.copy(recording = false) }
+        }
+    }
+
+    /** Optional on some firmware: the local timer carries on if the camera refuses. */
+    private fun syncRecordingTime(keepAlive: Boolean = false) {
+        try {
+            val seconds = session().recordingSeconds(keepAlive) ?: return
+            _camera.update { it.copy(recordingSeconds = seconds) }
+        } catch (_: CameraRefused) {
+            // already logged
         }
     }
 
@@ -277,7 +304,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun formatCard() = act {
         pausingPreview { session().formatCard() }
-        _camera.update { it.copy(media = emptyList(), thumbnails = emptyMap(), freeKb = session().freeKilobytes()) }
+        _camera.update { it.copy(media = emptyList(), thumbnails = emptyMap(), space = optional { session().cardSpace() }) }
     }
 
     fun delete(item: RemoteMedia) = act {
@@ -287,11 +314,32 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun loadSettings() = act {
         val settings = session().settings()
-        val free = session().freeKilobytes()
-        _camera.update { it.copy(settings = settings, freeKb = free) }
+        val space = optional { session().cardSpace() }
+        val mode = optional { session().currentModeSettings() }.orEmpty()
+        _camera.update { it.copy(settings = settings, space = space, modeSettings = mode) }
     }
 
-    fun choose(name: String) = act { choice.value = Choice(name, session().options(name)) }
+    fun choose(name: String) = act {
+        val result = session().options(name)
+        choice.value = Choice(name, result.options, result.readOnly)
+    }
+
+    fun powerOff() = act {
+        _camera.update { it.copy(preview = false) }
+        session().powerOff()
+        viewModelScope.launch { disconnect() }
+    }
+
+    fun setWifi(name: String, password: String) = act {
+        session().setWifi(name, password)
+        report(getApplication<Application>().getString(R.string.wifi_changed))
+    }
+
+    private fun <T> optional(block: () -> T): T? = try {
+        block()
+    } catch (_: CameraRefused) {
+        null
+    }
 
     fun apply(name: String, value: String) = act {
         choice.value = null

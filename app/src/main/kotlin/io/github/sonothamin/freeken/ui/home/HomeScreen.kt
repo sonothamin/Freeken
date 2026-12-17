@@ -88,7 +88,7 @@ fun HomeScreen(vm: CameraViewModel = viewModel()) {
             TopAppBar(
                 title = {
                     Text(
-                        if (camera.ready) camera.model.ifBlank { stringResource(R.string.app_name) }
+                        if (camera.ready) camera.info?.model.orEmpty().ifBlank { stringResource(R.string.app_name) }
                         else stringResource(R.string.app_name),
                         fontWeight = FontWeight.Bold,
                     )

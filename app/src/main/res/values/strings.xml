@@ -113,4 +113,15 @@
     <string name="rec">REC %1$02d:%2$02d</string>
     <string name="options_title">Camera settings</string>
     <string name="options_card">SD card</string>
+    <string name="power_off">Power off</string>
+    <string name="power_title">Turn the camera off?</string>
+    <string name="power_body">You will need the camera\'s power button to turn it on again.</string>
+    <string name="camera_info">Camera</string>
+    <string name="camera_firmware">Firmware %1$s · chip %2$s · API %3$s</string>
+    <string name="wifi_change">Change camera Wi-Fi</string>
+    <string name="wifi_change_warning">Untested on the H6s. Write the new password down first: a wrong value could lock you out until the camera is reset. Applies after a restart.</string>
+    <string name="wifi_new_password">New password (exactly 8 characters)</string>
+    <string name="wifi_changed">Wi-Fi saved. Restart the camera.</string>
+    <string name="options_mode_only">Current mode only</string>
+    <string name="options_readonly">The camera marks this setting read-only.</string>
 </resources>

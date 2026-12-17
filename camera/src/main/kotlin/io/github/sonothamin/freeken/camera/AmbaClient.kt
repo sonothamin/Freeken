@@ -54,6 +54,18 @@ internal fun Reader.readJsonObject(limit: Int = 1_000_000): String {
 
 private val JsonElement?.text: String? get() = (this as? JsonPrimitive)?.contentOrNull
 
+public data class DeviceInfo(
+    val brand: String,
+    val model: String,
+    val chip: String,
+    val firmware: String,
+    val apiVersion: String,
+)
+
+public data class SettingOptions(val options: List<String>, val readOnly: Boolean)
+
+public data class CardSpace(val freeBytes: Long, val totalBytes: Long?)
+
 /** Blocking client for one camera session. Requests are serialised, as the camera expects. */
 public class AmbaClient private constructor(
     private val config: CameraConfig,
@@ -61,6 +73,10 @@ public class AmbaClient private constructor(
 ) : Closeable {
     private val reader = socket.getInputStream().reader(Charsets.UTF_8).buffered()
     private var token = 0
+
+    /** Unsolicited camera events (msg_id 7). Seen only while a reply is being read. */
+    @Volatile
+    public var onNotification: ((String) -> Unit)? = null
 
     private fun request(msgId: Int, vararg extras: Pair<String, Any>): JsonObject =
         exchange(msgId, false, *extras)
@@ -72,7 +88,8 @@ public class AmbaClient private constructor(
         }
         val message = JsonObject(fields).toString()
         val label = describe(msgId)
-        ProtocolLog.add(LogLevel.SENT, "$label $message", routine)
+        val shown = if (msgId == SET_WIFI) JsonObject(fields + ("param" to JsonPrimitive("***"))).toString() else message
+        ProtocolLog.add(LogLevel.SENT, "$label $shown", routine)
         val started = System.nanoTime()
         try {
             socket.getOutputStream().apply { write(message.toByteArray()) }.flush()
@@ -88,6 +105,7 @@ public class AmbaClient private constructor(
                 // Anything else is a notification (msg_id 7).
                 if (replyId != msgId) {
                     ProtocolLog.add(LogLevel.RECEIVED, "while waiting for $label: $raw")
+                    if (replyId == NOTIFICATION) (reply["type"].text ?: reply["param"].text)?.let { onNotification?.invoke(it) }
                     return@repeat
                 }
                 val millis = (System.nanoTime() - started) / 1_000_000
@@ -108,12 +126,20 @@ public class AmbaClient private constructor(
         }
     }
 
-    public fun model(): String = request(11)["model"].text.orEmpty()
+    public fun deviceInfo(): DeviceInfo {
+        val reply = request(11)
+        fun field(name: String) = reply[name].text.orEmpty()
+        return DeviceInfo(field("brand"), field("model"), field("chip"), field("fw_ver"), field("api_ver"))
+    }
 
     public fun battery(keepAlive: Boolean = false): Int? =
         exchange(13, keepAlive)["param"].text?.toIntOrNull()
 
-    public fun startPreview() { request(259, "param" to "none_force") }
+    public fun startPreview() {
+        // Some firmware only streams after this is set; others refuse the setting, which is fine.
+        attempt { set("stream_out_type", "rtsp") }
+        request(259, "param" to "none_force")
+    }
 
     public fun stopPreview() { request(260) }
 
@@ -129,8 +155,27 @@ public class AmbaClient private constructor(
         (request(3)["param"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
             .flatMap { it.entries }.associate { it.key to it.value.text.orEmpty() }
 
-    public fun options(name: String): List<String> =
-        (request(9, "param" to name)["options"] as? JsonArray).orEmpty().mapNotNull { it.text }
+    public fun options(name: String): SettingOptions {
+        val reply = request(9, "param" to name)
+        val options = (reply["options"] as? JsonArray).orEmpty().mapNotNull { it.text }
+        return SettingOptions(options, readOnly = reply["permission"].text == "readonly")
+    }
+
+    /** Names of the settings that apply to the current capture mode. */
+    public fun currentModeSettings(): Set<String> =
+        (request(2053)["param"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().flatMap { it.keys }.toSet()
+
+    /** Seconds recorded so far. */
+    public fun recordingSeconds(keepAlive: Boolean = false): Int? =
+        exchange(515, keepAlive)["param"].text?.toIntOrNull()
+
+    public fun powerOff() { request(12, "param" to "cam_off") }
+
+    /** Takes effect after the camera restarts. The firmware keeps only the first 8 password characters. */
+    public fun setWifi(name: String, password: String) {
+        require(name.isNotBlank() && password.length == WIFI_PASSWORD_LENGTH)
+        request(2055, "type" to name, "param" to password)
+    }
 
     public fun set(name: String, value: String) { request(2, "type" to name, "param" to value) }
 
@@ -249,7 +294,14 @@ public class AmbaClient private constructor(
         }
     }
 
-    public fun freeKilobytes(): Long? = request(5, "type" to "free")["param"].text?.toLongOrNull()
+    public fun cardSpace(): CardSpace? {
+        fun read(type: String) = request(5, "type" to type)["param"].text?.toLongOrNull()
+        val free = read("free") ?: return null
+        val total = attempt { read("total") }
+        // Firmware disagrees on the unit (KB or bytes). No card holds 4 TB, so a bigger number is bytes.
+        val unit = if ((total ?: free) > MAX_PLAUSIBLE_KB) 1L else 1024L
+        return CardSpace(free * unit, total?.times(unit))
+    }
 
     /** True when the camera reports that it is already recording. */
     public fun isRecording(): Boolean = request(1, "type" to "app_status")["param"].text in setOf("record", "vf_record")
@@ -273,6 +325,12 @@ public class AmbaClient private constructor(
 
     public companion object {
         private const val MAX_UNRELATED = 20
+        private const val NOTIFICATION = 7
+        private const val SET_WIFI = 2055
+        private const val MAX_PLAUSIBLE_KB = 4_000_000_000L
+
+        /** Length of Wi-Fi password the camera accepts. */
+        public const val WIFI_PASSWORD_LENGTH: Int = 8
 
         private const val ATTEMPTS = 10
         private const val RETRY_DELAY_MS = 500L
@@ -284,7 +342,8 @@ public class AmbaClient private constructor(
             513 to "start recording", 514 to "stop recording", 769 to "take photo", 1025 to "thumbnail",
             1281 to "delete file", 1282 to "list files", 1283 to "change folder", 1285 to "download",
             1287 to "cancel download", 268435969 to "photo mode", 268435970 to "video mode",
-            268435977 to "start timelapse", 268435978 to "stop timelapse",
+            268435977 to "start timelapse", 268435978 to "stop timelapse", 12 to "power off",
+            515 to "record time", 2053 to "current mode settings", 2055 to "set Wi-Fi",
         )
 
         private fun describe(msgId: Int): String = "[${NAMES[msgId] ?: "unknown"} $msgId]"
