@@ -6,6 +6,7 @@ activityCompose = "1.11.0"
 coreKtx = "1.17.0"
 coroutines = "1.10.2"
 lifecycle = "2.9.4"
+navigation = "2.9.5"
 libvlc = "3.6.0"
 junit = "4.13.2"
 
@@ -24,6 +25,7 @@ compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-material-icons-core = { module = "androidx.compose.material:material-icons-core" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 libvlc = { module = "org.videolan.android:libvlc-all", version.ref = "libvlc" }
 junit = { module = "junit:junit", version.ref = "junit" }

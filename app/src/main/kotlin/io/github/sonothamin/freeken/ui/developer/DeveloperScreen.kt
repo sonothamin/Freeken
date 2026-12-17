@@ -14,7 +14,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -38,8 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.sonothamin.freeken.R
 import io.github.sonothamin.freeken.camera.CameraConfig
 import io.github.sonothamin.freeken.camera.isPortOpen
@@ -78,74 +76,72 @@ fun DeveloperScreen(
     val open = stringResource(R.string.dev_open)
     val closed = stringResource(R.string.dev_closed)
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.dev_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.dev_close))
-                        }
-                    },
-                    actions = {
-                        TextButton(enabled = config.isValid, onClick = { onSave(config) }) {
-                            Text(stringResource(R.string.save))
-                        }
-                    },
-                )
-            },
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(R.string.dev_warning), style = MaterialTheme.typography.bodyMedium)
-                Field(R.string.dev_host, host, KeyboardType.Uri) { host = it }
-                Field(R.string.dev_control_port, controlPort, KeyboardType.Number) { controlPort = it }
-                Field(R.string.dev_rtsp_port, rtspPort, KeyboardType.Number) { rtspPort = it }
-                Field(R.string.dev_rtsp_path, path, KeyboardType.Uri) { path = it }
-                Field(R.string.dev_data_port, dataPort, KeyboardType.Number) { dataPort = it }
-                Field(R.string.dev_timeout, timeout, KeyboardType.Number) { timeout = it }
-                Field(R.string.dev_caching, caching, KeyboardType.Number) { caching = it }
-                Toggle(R.string.dev_tcp, toggles.rtspOverTcp) { toggles = toggles.copy(rtspOverTcp = it) }
-                Toggle(R.string.dev_hw, toggles.hardwareDecoding) { toggles = toggles.copy(hardwareDecoding = it) }
-                Toggle(R.string.dev_verify, toggles.verifyCameraNetwork) {
-                    toggles = toggles.copy(verifyCameraNetwork = it)
-                }
-                Toggle(R.string.dev_verbose, toggles.verboseVlc) { toggles = toggles.copy(verboseVlc = it) }
-                FilledTonalButton(
-                    enabled = config.isValid,
-                    onClick = {
-                        scope.launch {
-                            report = withContext(Dispatchers.IO) {
-                                listOf("Control" to config.controlPort, "RTSP" to config.rtspPort, "Data" to config.dataPort, "HTTP" to 80, "Telnet" to 23)
-                                    .joinToString("\n") { (name, port) ->
-                                        "$name $port: ${if (isPortOpen(config.host, port)) open else closed}"
-                                    }
-                                    .also { ProtocolLog.add(LogLevel.INFO, "Port test ${config.host}\n$it") }
-                            }
-                        }
-                    },
-                ) { Text(stringResource(R.string.dev_test)) }
-                Text(report)
-                TextButton(onClick = {
-                    val d = CameraConfig()
-                    host = d.host
-                    controlPort = d.controlPort.toString()
-                    rtspPort = d.rtspPort.toString()
-                    dataPort = d.dataPort.toString()
-                    path = d.rtspPath
-                    timeout = d.timeoutMs.toString()
-                    caching = d.networkCachingMs.toString()
-                    toggles = d
-                }) { Text(stringResource(R.string.dev_reset)) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.dev_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
+                actions = {
+                    TextButton(enabled = config.isValid, onClick = { onSave(config) }) {
+                        Text(stringResource(R.string.save))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.dev_warning), style = MaterialTheme.typography.bodyMedium)
+            Field(R.string.dev_host, host, KeyboardType.Uri) { host = it }
+            Field(R.string.dev_control_port, controlPort, KeyboardType.Number) { controlPort = it }
+            Field(R.string.dev_rtsp_port, rtspPort, KeyboardType.Number) { rtspPort = it }
+            Field(R.string.dev_rtsp_path, path, KeyboardType.Uri) { path = it }
+            Field(R.string.dev_data_port, dataPort, KeyboardType.Number) { dataPort = it }
+            Field(R.string.dev_timeout, timeout, KeyboardType.Number) { timeout = it }
+            Field(R.string.dev_caching, caching, KeyboardType.Number) { caching = it }
+            Toggle(R.string.dev_tcp, toggles.rtspOverTcp) { toggles = toggles.copy(rtspOverTcp = it) }
+            Toggle(R.string.dev_hw, toggles.hardwareDecoding) { toggles = toggles.copy(hardwareDecoding = it) }
+            Toggle(R.string.dev_verify, toggles.verifyCameraNetwork) {
+                toggles = toggles.copy(verifyCameraNetwork = it)
             }
+            Toggle(R.string.dev_verbose, toggles.verboseVlc) { toggles = toggles.copy(verboseVlc = it) }
+            FilledTonalButton(
+                enabled = config.isValid,
+                onClick = {
+                    scope.launch {
+                        report = withContext(Dispatchers.IO) {
+                            listOf("Control" to config.controlPort, "RTSP" to config.rtspPort, "Data" to config.dataPort, "HTTP" to 80, "Telnet" to 23)
+                                .joinToString("\n") { (name, port) ->
+                                    "$name $port: ${if (isPortOpen(config.host, port)) open else closed}"
+                                }
+                                .also { ProtocolLog.add(LogLevel.INFO, "Port test ${config.host}\n$it") }
+                        }
+                    }
+                },
+            ) { Text(stringResource(R.string.dev_test)) }
+            Text(report)
+            TextButton(onClick = {
+                val d = CameraConfig()
+                host = d.host
+                controlPort = d.controlPort.toString()
+                rtspPort = d.rtspPort.toString()
+                dataPort = d.dataPort.toString()
+                path = d.rtspPath
+                timeout = d.timeoutMs.toString()
+                caching = d.networkCachingMs.toString()
+                toggles = d
+            }) { Text(stringResource(R.string.dev_reset)) }
         }
     }
 }

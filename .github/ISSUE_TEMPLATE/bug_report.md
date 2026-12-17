@@ -9,3 +9,4 @@ labels: bug
 **What happened**:
 **What you expected**:
 **Logs / packet capture (optional)**:
+<!-- Settings, tap Version 7 times, then Developer options, Debug log, Share. -->

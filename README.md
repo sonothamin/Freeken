@@ -6,10 +6,17 @@ official "Ez iCam" app is often marked incompatible with modern phones.
 > **Status:** early. Built for Ambarella cameras (H6s) from docs/PROTOCOL.md; not yet verified on hardware. Capture, timelapse, settings, media with thumbnails, and card tools.
 
 ## Features
-- In-app Wi-Fi list (needs precise location) that can join hidden camera networks
-- One-tap connect that pins the app to the camera's Wi-Fi (other apps keep using mobile data)
-- Live view over RTSP, photo and video capture, camera settings
-- Media list: save to the gallery, delete
+- Guided connection: press the camera's Wi-Fi button, join it in system settings, and Freeken connects on return
+- Live view, photo, video and timelapse capture
+- Library of files on the camera: save to the gallery, delete
+- Shooting settings, SD card tools, clock sync, power off
+
+## Connecting
+1. Turn the camera on and press its Wi-Fi button.
+2. In Freeken, tap **Open Wi-Fi settings** and join the camera's network.
+3. Return to Freeken. Stay connected if Android warns that the network has no internet.
+
+Diagnostics (connection overrides, protocol log) are hidden. Tap **Settings → Version** seven times to enable them.
 
 Only Ambarella cameras are supported. The earlier FTP browser for other models was removed.
 
@@ -20,7 +27,7 @@ Only Ambarella cameras are supported. The earlier FTP browser for other models w
 | JSON | kotlinx.serialization |
 | UI | Jetpack Compose, Material 3 Expressive |
 
-How the camera talks is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), from static analysis of the Ez iCam app.
+How the camera talks is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), from static analysis of the Ez iCam app. Background: the [Hacken](http://hackeken.blogspot.com/) blog.
 
 ## Project layout
 | Module | Purpose |

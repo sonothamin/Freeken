@@ -9,7 +9,8 @@ import io.github.sonothamin.freeken.camera.ProtocolLog
 class FreekenApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        ProtocolLog.sink = { entry ->
+        // Camera traffic reaches logcat in debug builds only.
+        if (BuildConfig.DEBUG) ProtocolLog.sink = { entry ->
             val priority = when (entry.level) {
                 LogLevel.ERROR -> Log.ERROR
                 LogLevel.WARN -> Log.WARN
