@@ -7,6 +7,11 @@ import io.github.sonothamin.freeken.camera.CameraConfig
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("camera_v2", Context.MODE_PRIVATE)
 
+    /** Unlocks diagnostics; off for ordinary users. */
+    var developerMode: Boolean
+        get() = prefs.getBoolean("developer", false)
+        set(v) = prefs.edit().putBoolean("developer", v).apply()
+
     var config: CameraConfig
         get() {
             val d = CameraConfig()

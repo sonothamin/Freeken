@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.sonothamin.freeken"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         // Shown under Settings, About. CI provides these; local builds say "local".
         val commit = System.getenv("GITHUB_SHA")?.take(7) ?: "local"
@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.compose.material.icons.core)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
     // RTSP/MJPEG playback is libVLC's job, not ours.
     implementation(libs.libvlc)

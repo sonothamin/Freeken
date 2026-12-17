@@ -1,4 +1,4 @@
-package io.github.sonothamin.freeken.ui.home
+package io.github.sonothamin.freeken.ui
 
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -8,13 +8,13 @@ import io.github.sonothamin.freeken.camera.TransferCancelled
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.app.Application
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.sonothamin.freeken.R
 import io.github.sonothamin.freeken.camera.AmbaClient
 import io.github.sonothamin.freeken.camera.CameraConfig
 import io.github.sonothamin.freeken.camera.CameraMode
-import io.github.sonothamin.freeken.camera.CameraNetwork
 import io.github.sonothamin.freeken.camera.CameraRefused
 import io.github.sonothamin.freeken.camera.CardSpace
 import io.github.sonothamin.freeken.camera.DeviceInfo
@@ -23,6 +23,7 @@ import io.github.sonothamin.freeken.camera.ProtocolLog
 import io.github.sonothamin.freeken.camera.RemoteMedia
 import io.github.sonothamin.freeken.data.ConnectionState
 import io.github.sonothamin.freeken.data.SettingsStore
+import io.github.sonothamin.freeken.data.shouldAutoConnect
 import io.github.sonothamin.freeken.data.WifiBinder
 import io.github.sonothamin.freeken.data.saveToGallery
 import java.io.IOException
@@ -37,6 +38,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+enum class CaptureMode { PHOTO, VIDEO, TIMELAPSE }
+
 data class CameraState(
     val ready: Boolean = false,
     val busy: Boolean = false,
@@ -48,7 +51,7 @@ data class CameraState(
     val battery: Int? = null,
     val media: List<RemoteMedia> = emptyList(),
     val mediaLoading: Boolean = false,
-    val mediaError: String? = null,
+    val mediaFailed: Boolean = false,
     val settings: Map<String, String> = emptyMap(),
     val timelapse: Boolean = false,
     val recordingSeconds: Int = 0,
@@ -104,16 +107,40 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun connect() = wifi.connect()
+    private var userDisconnected = false
+    private val _developerMode = MutableStateFlow(store.developerMode)
+    val developerMode = _developerMode.asStateFlow()
 
-    fun connect(target: CameraNetwork) = wifi.connect(target)
+    fun connect() {
+        userDisconnected = false
+        wifi.connect()
+    }
 
-    fun disconnect() = wifi.disconnect()
+    /** Called whenever the app comes to the front, for example back from system Wi-Fi settings. */
+    fun autoConnect() {
+        if (shouldAutoConnect(wifi.state.value, userDisconnected)) wifi.connect()
+    }
+
+    /** The user is heading to Wi-Fi settings to join the camera, so reconnect when they return. */
+    fun expectCamera() {
+        userDisconnected = false
+    }
+
+    fun disconnect() {
+        userDisconnected = true
+        wifi.disconnect()
+    }
+
+    fun setDeveloperMode(on: Boolean) {
+        store.developerMode = on
+        _developerMode.value = on
+    }
 
     fun saveConfig(config: CameraConfig) {
-        disconnect()
+        wifi.disconnect()
         store.config = config
         _config.value = config
+        wifi.connect()
     }
 
     fun openSession() {
@@ -170,14 +197,14 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                 if (!quiet) _camera.update { it.copy(busy = true) }
                 try {
                     withContext(Dispatchers.IO) { block() }
-                } catch (e: CameraRefused) {
+                } catch (_: CameraRefused) {
                     // Already in the log with the full reply.
-                    if (!quiet) report(e.message)
-                } catch (e: TransferCancelled) {
-                    report(e.message)
+                    if (!quiet) report(R.string.error_refused)
+                } catch (_: TransferCancelled) {
+                    report(R.string.download_cancelled)
                 } catch (e: IOException) {
                     ProtocolLog.add(LogLevel.ERROR, "Ending session: ${e.javaClass.simpleName}: ${e.message}")
-                    report(e.message)
+                    report(R.string.error_link_lost)
                     closeSession()
                 }
                 _camera.update { it.copy(busy = false) }
@@ -187,8 +214,8 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun session() = client ?: throw IOException(getApplication<Application>().getString(R.string.error_session))
 
-    private fun report(text: String?) {
-        messageChannel.trySend(text.orEmpty())
+    private fun report(@StringRes id: Int, vararg args: Any) {
+        messageChannel.trySend(getApplication<Application>().getString(id, *args))
     }
 
     fun startPreview() = act {
@@ -201,14 +228,10 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
         client?.stopPreview()
     }
 
-    fun setMode(mode: CameraMode) = act {
+    fun selectMode(target: CaptureMode) = act {
+        val mode = if (target == CaptureMode.VIDEO) CameraMode.VIDEO else CameraMode.PHOTO
         pausingPreview { session().setMode(mode) }
-        _camera.update { it.copy(mode = mode) }
-    }
-
-    fun setTimelapse(on: Boolean) = act {
-        if (on) pausingPreview { session().setMode(CameraMode.PHOTO) }
-        _camera.update { it.copy(timelapse = on, mode = if (on) CameraMode.PHOTO else it.mode) }
+        _camera.update { it.copy(mode = mode, timelapse = target == CaptureMode.TIMELAPSE) }
     }
 
     fun shutter(intervalSeconds: Int) = act {
@@ -246,12 +269,12 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun loadMedia() = act {
-        _camera.update { it.copy(mediaLoading = true, mediaError = null) }
+        _camera.update { it.copy(mediaLoading = true, mediaFailed = false) }
         try {
             val media = session().listMedia()
             _camera.update { it.copy(media = media) }
         } catch (e: IOException) {
-            _camera.update { it.copy(mediaError = e.message) }
+            _camera.update { it.copy(mediaFailed = true) }
             throw e
         } finally {
             _camera.update { it.copy(mediaLoading = false) }
@@ -287,7 +310,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
                     !cancelDownload
                 }
             }
-            report(getApplication<Application>().getString(R.string.media_saved, item.name))
+            report(R.string.media_saved, item.name)
         } finally {
             _camera.update { it.copy(progress = null) }
         }
@@ -299,7 +322,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun syncClock() = act {
         session().set("camera_clock", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
-        report(getApplication<Application>().getString(R.string.clock_synced))
+        report(R.string.clock_synced)
     }
 
     fun formatCard() = act {
@@ -332,7 +355,7 @@ class CameraViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setWifi(name: String, password: String) = act {
         session().setWifi(name, password)
-        report(getApplication<Application>().getString(R.string.wifi_changed))
+        report(R.string.wifi_changed)
     }
 
     private fun <T> optional(block: () -> T): T? = try {

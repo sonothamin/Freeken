@@ -2,9 +2,6 @@ package io.github.sonothamin.freeken.data
 
 import java.net.Inet4Address
 import io.github.sonothamin.freeken.camera.CameraConfig
-import android.net.MacAddress
-import android.net.wifi.WifiNetworkSpecifier
-import io.github.sonothamin.freeken.camera.CameraNetwork
 import io.github.sonothamin.freeken.camera.LogLevel
 import io.github.sonothamin.freeken.camera.ProtocolLog
 import android.content.Context
@@ -31,29 +28,13 @@ class WifiBinder(context: Context, private val config: () -> CameraConfig) {
 
     private var callback: ConnectivityManager.NetworkCallback? = null
 
-    /** Binds to whichever Wi-Fi the phone has already joined. */
+    /** Binds to whichever Wi-Fi the phone has joined. Joining is left to system Wi-Fi settings. */
     fun connect() {
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
         ProtocolLog.add(LogLevel.INFO, "Wi-Fi: using the network the phone is on")
         start(request, JOINED_TIMEOUT_MS)
-    }
-
-    /** Joins [target] (hidden SSIDs included), then binds the process to it. */
-    fun connect(target: CameraNetwork) {
-        val specifier = WifiNetworkSpecifier.Builder()
-            .setSsid(target.ssid)
-            .setIsHiddenSsid(target.hidden)
-        target.bssid?.let { specifier.setBssid(MacAddress.fromString(it)) }
-        if (target.password.isNotEmpty()) specifier.setWpa2Passphrase(target.password)
-        val request = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .setNetworkSpecifier(specifier.build())
-            .build()
-        ProtocolLog.add(LogLevel.INFO, "Wi-Fi: joining \"${target.ssid}\" (hidden=${target.hidden})")
-        start(request, APPROVAL_TIMEOUT_MS)
     }
 
     private fun start(request: NetworkRequest, timeoutMs: Int) {
@@ -90,7 +71,7 @@ class WifiBinder(context: Context, private val config: () -> CameraConfig) {
             override fun onUnavailable() {
                 ProtocolLog.add(LogLevel.ERROR, "Wi-Fi: network unavailable (timed out or declined)")
                 release()
-                _state.value = ConnectionState.Failed(R.string.error_join)
+                _state.value = ConnectionState.Failed(R.string.error_no_wifi)
             }
         }
         callback = cb
@@ -116,8 +97,5 @@ class WifiBinder(context: Context, private val config: () -> CameraConfig) {
 
     private companion object {
         const val JOINED_TIMEOUT_MS = 10_000
-
-        // Android shows an approval dialog first, so allow the user time to answer it.
-        const val APPROVAL_TIMEOUT_MS = 45_000
     }
 }

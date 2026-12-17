@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,8 +42,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.sonothamin.freeken.R
 import io.github.sonothamin.freeken.camera.LogEntry
 import io.github.sonothamin.freeken.camera.LogLevel
@@ -83,60 +81,58 @@ fun LogScreen(onDismiss: () -> Unit) {
         if (shown.isNotEmpty() && (last == null || last >= shown.size - 4)) list.scrollToItem(shown.lastIndex)
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.log_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.dev_close))
-                        }
-                    },
-                    actions = {
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(export())) }) {
-                            Text(stringResource(R.string.log_copy))
-                        }
-                        IconButton(onClick = { share(context, export()) }) {
-                            Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.log_share))
-                        }
-                        IconButton(onClick = {
-                            ProtocolLog.clear()
-                            all = emptyList()
-                        }) {
-                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.log_clear))
-                        }
-                    },
-                )
-            },
-        ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    LogFilter.entries.forEach {
-                        FilterChip(
-                            selected = filter == it,
-                            onClick = { filter = it },
-                            label = { Text(stringResource(it.label)) },
-                        )
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.log_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
+                },
+                actions = {
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(export())) }) {
+                        Text(stringResource(R.string.log_copy))
+                    }
+                    IconButton(onClick = { share(context, export()) }) {
+                        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.log_share))
+                    }
+                    IconButton(onClick = {
+                        ProtocolLog.clear()
+                        all = emptyList()
+                    }) {
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.log_clear))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LogFilter.entries.forEach {
                     FilterChip(
-                        selected = keepAlive,
-                        onClick = { keepAlive = !keepAlive },
-                        label = { Text(stringResource(R.string.log_keepalive)) },
+                        selected = filter == it,
+                        onClick = { filter = it },
+                        label = { Text(stringResource(it.label)) },
                     )
                 }
-                if (shown.isEmpty()) Text(stringResource(R.string.log_empty), Modifier.padding(16.dp))
-                SelectionContainer {
-                    LazyColumn(
-                        state = list,
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        items(shown, key = { it.id }) { LogRow(it) }
-                    }
+                FilterChip(
+                    selected = keepAlive,
+                    onClick = { keepAlive = !keepAlive },
+                    label = { Text(stringResource(R.string.log_keepalive)) },
+                )
+            }
+            if (shown.isEmpty()) Text(stringResource(R.string.log_empty), Modifier.padding(16.dp))
+            SelectionContainer {
+                LazyColumn(
+                    state = list,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(shown, key = { it.id }) { LogRow(it) }
                 }
             }
         }
