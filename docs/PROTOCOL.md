@@ -105,6 +105,15 @@ Each request is one bare JSON object, e.g. `{"msg_id":769,"token":3}`. Replies e
 
 Settings: `video_resolution`, `video_quality`, `photo_size`, `photo_resolution`, `timelapse_video_resolution`, `timelapse_video_times`, `camera_clock`, `default_setting`.
 
+Also used, from the SJ8 Pro write-up below and **not verified on the H6s**:
+
+| msg_id | Action | Extra fields |
+| --- | --- | --- |
+| 12 | Power off | `param`: `cam_off` |
+| 515 | Recorded seconds | |
+| 2053 | Settings of the current mode | |
+| 2055 | Set Wi-Fi (after reboot) | `type`: name, `param`: 8-character password |
+
 Base IDs match a [write-up on the SJCAM SJ8 Pro](https://www2.rigacci.org/wiki/doku.php/doc/appunti/hardware/sjcam-8pro-ambarella-wifi-api).
 
 ## File transfer, FTP and live view

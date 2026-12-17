@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -130,8 +133,18 @@ private fun NetworkList(onConnect: (CameraNetwork) -> Unit) {
         items(networks, key = { it.bssid }) { network ->
             val hidden = network.ssid.isEmpty()
             val signal = if (network.likelyCamera) R.string.wifi_likely_camera else R.string.wifi_signal
-            Card(shape = MaterialTheme.shapes.large) {
+            val container = if (network.likelyCamera) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = container)) {
                 ListItem(
+                    leadingContent = if (network.likelyCamera) {
+                        { Icon(painterResource(R.drawable.ic_camera), contentDescription = null) }
+                    } else {
+                        null
+                    },
                     headlineContent = {
                         Text(if (hidden) stringResource(R.string.wifi_hidden) else network.ssid)
                     },

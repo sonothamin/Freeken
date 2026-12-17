@@ -5,6 +5,8 @@ import io.github.sonothamin.freeken.camera.CameraConfig
 import android.net.MacAddress
 import android.net.wifi.WifiNetworkSpecifier
 import io.github.sonothamin.freeken.camera.CameraNetwork
+import io.github.sonothamin.freeken.camera.LogLevel
+import io.github.sonothamin.freeken.camera.ProtocolLog
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -34,6 +36,7 @@ class WifiBinder(context: Context, private val config: () -> CameraConfig) {
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
+        ProtocolLog.add(LogLevel.INFO, "Wi-Fi: using the network the phone is on")
         start(request, JOINED_TIMEOUT_MS)
     }
 
@@ -49,6 +52,7 @@ class WifiBinder(context: Context, private val config: () -> CameraConfig) {
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .setNetworkSpecifier(specifier.build())
             .build()
+        ProtocolLog.add(LogLevel.INFO, "Wi-Fi: joining \"${target.ssid}\" (hidden=${target.hidden})")
         start(request, APPROVAL_TIMEOUT_MS)
     }
 
@@ -65,6 +69,7 @@ class WifiBinder(context: Context, private val config: () -> CameraConfig) {
                 val isCamera = !current.verifyCameraNetwork ||
                     linkProperties.routes.any { it.gateway?.hostAddress == current.host } ||
                     address.startsWith(current.subnetPrefix)
+                ProtocolLog.add(LogLevel.INFO, "Wi-Fi: got $address, camera network=$isCamera")
                 if (isCamera) {
                     cm.bindProcessToNetwork(network)
                     _state.value = ConnectionState.Connected
@@ -77,11 +82,13 @@ class WifiBinder(context: Context, private val config: () -> CameraConfig) {
             }
 
             override fun onLost(network: Network) {
+                ProtocolLog.add(LogLevel.WARN, "Wi-Fi: network lost")
                 release()
                 _state.value = ConnectionState.Disconnected
             }
 
             override fun onUnavailable() {
+                ProtocolLog.add(LogLevel.ERROR, "Wi-Fi: network unavailable (timed out or declined)")
                 release()
                 _state.value = ConnectionState.Failed(R.string.error_join)
             }

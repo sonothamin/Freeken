@@ -1,6 +1,8 @@
 package io.github.sonothamin.freeken.ui.live
 
 import io.github.sonothamin.freeken.camera.CameraConfig
+import io.github.sonothamin.freeken.camera.LogLevel
+import io.github.sonothamin.freeken.camera.ProtocolLog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -65,8 +67,15 @@ fun LiveView(config: CameraConfig, modifier: Modifier = Modifier) {
     DisposableEffect(Unit) {
         player.setEventListener { event ->
             when (event.type) {
-                MediaPlayer.Event.Playing -> status = PlayerStatus.Playing
-                MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> status = PlayerStatus.Error
+                MediaPlayer.Event.Playing -> {
+                    ProtocolLog.add(LogLevel.INFO, "Stream: playing")
+                    status = PlayerStatus.Playing
+                }
+                MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> {
+                    val reason = if (event.type == MediaPlayer.Event.EndReached) "ended" else "error"
+                    ProtocolLog.add(LogLevel.ERROR, "Stream: $reason")
+                    status = PlayerStatus.Error
+                }
             }
         }
         val media = Media(libVlc, config.streamUrl.toUri()).apply {
@@ -74,6 +83,7 @@ fun LiveView(config: CameraConfig, modifier: Modifier = Modifier) {
             addOption(":network-caching=${config.networkCachingMs}")
             if (config.rtspOverTcp) addOption(":rtsp-tcp")
         }
+        ProtocolLog.add(LogLevel.SENT, "Stream: opening ${config.streamUrl} (tcp=${config.rtspOverTcp})")
         player.media = media
         media.release()
         player.play()

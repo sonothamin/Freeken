@@ -4,6 +4,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
+import io.github.sonothamin.freeken.camera.LogLevel
+import io.github.sonothamin.freeken.camera.ProtocolLog
 import java.io.IOException
 import java.io.OutputStream
 
@@ -26,7 +28,11 @@ fun saveToGallery(context: Context, name: String, isVideo: Boolean, write: (Outp
         resolver.openOutputStream(uri)?.use(write) ?: throw IOException("Cannot write $name")
         resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         done = true
+        ProtocolLog.add(LogLevel.INFO, "Saved $name to DCIM/Freeken")
     } finally {
-        if (!done) resolver.delete(uri, null, null)
+        if (!done) {
+            ProtocolLog.add(LogLevel.WARN, "Save of $name did not finish; removing the partial file")
+            resolver.delete(uri, null, null)
+        }
     }
 }
